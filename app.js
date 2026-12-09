@@ -6,11 +6,23 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 /* ---------- State ---------- */
 const STORE = 'akari-chem-v1';
-const DEFAULTS = { name: '', points: 0, done: {}, mistakes: [], avatar: '', avatarFit: 'cover', best: {}, calm: false };
+const SOUND_DEFAULTS = { voice: 'speech', voiceName: '', music: true, sfx: true, muted: false };
+const DEFAULTS = { name: '', points: 0, done: {}, mistakes: [], best: {}, calm: false, sound: SOUND_DEFAULTS };
 let state;
 try { state = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE) || '{}')); }
 catch { state = { ...DEFAULTS }; }
+state.sound = Object.assign({}, SOUND_DEFAULTS, state.sound);
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} };
+
+// Akari's pictures, one per expression, kept separately (they're big)
+const FACE_KEY = 'akari-faces-v1';
+let faces = {};
+try { faces = JSON.parse(localStorage.getItem(FACE_KEY) || '{}') || {}; } catch {}
+if (state.avatar) { // move the single picture from the previous version
+  if (!faces.neutral) faces.neutral = { url: state.avatar, fit: state.avatarFit || 'cover' };
+  try { localStorage.setItem(FACE_KEY, JSON.stringify(faces)); delete state.avatar; delete state.avatarFit; save(); } catch {}
+}
+const saveFaces = () => localStorage.setItem(FACE_KEY, JSON.stringify(faces));
 
 const TOPICS = window.TOPICS;
 const TOPIC = Object.fromEntries(TOPICS.map(t => [t.id, t]));
@@ -101,6 +113,7 @@ const L = {
     [0, 'sigh', "{pct}%… Okay. We're starting from the lesson. Together. Don't argue."],
   ],
 };
+const FACE_ORDER = [['neutral', 'Default'], ['happy', 'Happy'], ['smug', 'Smug'], ['proud', 'Proud'], ['flustered', 'Flustered'], ['annoyed', 'Annoyed'], ['thinking', 'Thinking'], ['sigh', 'Sighing']];
 const MOOD_LABEL = { neutral: 'Your practice partner', smug: 'Smug', happy: 'Pleased', annoyed: 'Annoyed', flustered: 'Flustered', proud: 'Proud (secretly)', thinking: 'Thinking', sigh: 'Sighing' };
 
 /* Original silhouette used until the player adds their own picture of Akari. */
@@ -136,10 +149,18 @@ function buildFrames() {
       <div class="pshine"></div><button type="button" class="btn glass pchange">Add Akari's picture</button>`;
     const pc = $('.pchar', f);
     pc.addEventListener('animationend', e => { if (e.target === pc) pc.classList.remove('react'); });
-    $('.pchange', f).addEventListener('click', e => { e.stopPropagation(); $('#avatarIn').click(); });
+    $('.pchange', f).addEventListener('click', e => {
+      e.stopPropagation();
+      if (Object.keys(faces).length) openSettings(true);
+      else { uploadMood = 'neutral'; $('#avatarIn').click(); }
+    });
     f.addEventListener('dragover', e => { e.preventDefault(); f.classList.add('drag'); });
     f.addEventListener('dragleave', () => f.classList.remove('drag'));
-    f.addEventListener('drop', e => { e.preventDefault(); f.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+    f.addEventListener('drop', e => {
+      e.preventDefault(); f.classList.remove('drag');
+      // first picture becomes the default; after that a drop sets the face for her current mood
+      handleFile(e.dataTransfer.files[0], faces.neutral ? (document.body.dataset.mood || 'neutral') : 'neutral');
+    });
   });
 }
 function setMood(mood) {
@@ -149,6 +170,7 @@ function setMood(mood) {
     el.classList.remove('react'); void el.offsetWidth;
     el.dataset.react = mood; el.classList.add('react');
   });
+  applyFace(mood);
 }
 
 let lastPick = new Map();
@@ -186,8 +208,50 @@ function say(text, mood = 'neutral') {
   el.scrollTop = 0;
   setMood(mood);
   clearTimeout(sayTimer);
-  sayTimer = setTimeout(() => el.classList.add('done'), $$('.w', el).length * 20 + 450);
+  const words = $$('.w', el).length;
+  sayTimer = setTimeout(() => el.classList.add('done'), words * 20 + 450);
   syncPanel();
+  voiceOut(text, mood, words);
+}
+
+/* Turn a line into something a speech voice reads naturally (chem notation included). */
+const UNIT = { mL: 'milliliters', L: 'liters', cm: 'centimeters', m: 'meters', km: 'kilometers', kg: 'kilograms', g: 'grams', mg: 'milligrams', ms: 'milliseconds', s: 'seconds', in: 'inches', ft: 'feet', mi: 'miles', amu: 'A M U', mol: 'moles' };
+const ROMAN = { I: 'one', II: 'two', III: 'three', IV: 'four', V: 'five', VI: 'six', VII: 'seven' };
+function speakable(text) {
+  const neg = e => e.replace(/^[−-]/, 'negative ');
+  return String(text)
+    .split('{name}').join(state.name || 'partner')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/g\/cm\^\{3\}/g, 'grams per cubic centimeter')
+    .replace(/cm\^\{3\}/g, 'cubic centimeters')
+    .replace(/g\/mol/g, 'grams per mole')
+    .replace(/×\s*10\^\{([^}]*)\}/g, (_, e) => ` times ten to the ${neg(e)} `)
+    .replace(/\b10\^\{([^}]*)\}/g, (_, e) => ` ten to the ${neg(e)} `)
+    .replace(/\^\{(\d*)([+−-])\}/g, (_, n, s) => ` ${n} ${s === '+' ? 'plus' : 'minus'} `)
+    .replace(/\^\{([^}]*)\}/g, ' to the $1 ')
+    .replace(/_\{([^}]*)\}/g, ' $1 ')
+    .replace(/\((I{1,3}|IV|VI{0,2}|V)\)/g, (_, r) => ' ' + ROMAN[r] + ' ')
+    .replace(/(\d)\s*(mL|L|cm|km|kg|mg|ms|amu|mol|ft|mi|in|m|g|s)\b/g, (_, d, u) => `${d} ${UNIT[u]}`)
+    .replace(/\*+/g, '')
+    .replace(/×/g, ' times ').replace(/÷/g, ' divided by ').replace(/≠/g, ' is not ')
+    .replace(/→/g, ', so ').replace(/≤/g, ' at most ').replace(/=/g, ' equals ')
+    .replace(/[‑–]/g, '-').replace(/—/g, ', ').replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/,\s*,/g, ',').trim();
+}
+function voiceOut(text, mood, words) {
+  const s = state.sound;
+  if (s.muted || s.voice === 'off') { window.Voice && Voice.stop(); return; }
+  const activated = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+  if (s.voice === 'speech' && window.Voice && Voice.supported) {
+    if (activated) Voice.speak(speakable(text), mood);
+    return;
+  }
+  // classic visual-novel text blips
+  if (!window.Sfx) return;
+  Voice && Voice.stop();
+  const pitch = { flustered: 1.25, happy: 1.15, proud: 1.1, sigh: .85, annoyed: .95 }[mood] || 1;
+  const n = Math.min(26, Math.ceil(words / 2));
+  for (let k = 0; k < n; k++) setTimeout(() => Sfx.play('blip', pitch), k * 55);
 }
 const sayLine = ([mood, text], extra = '') => say(text + (extra ? ' ' + extra : ''), mood);
 
@@ -207,21 +271,30 @@ function popPoints(n) {
   p.className = 'pop'; p.textContent = '+' + n;
   $('#points').appendChild(p);
   setTimeout(() => p.remove(), 1200);
+  Sfx.play('points');
 }
-function applyAvatar() {
+function faceFor(mood) { return faces[mood] || faces.neutral || null; }
+function applyFace(mood = document.body.dataset.mood || 'neutral') {
+  const face = faceFor(mood);
   $$('[data-frame]').forEach(f => {
     const img = $('.akari-img', f);
-    if (state.avatar) img.src = state.avatar; else img.removeAttribute('src');
-    f.classList.toggle('has-img', !!state.avatar);
-    f.classList.toggle('contain', state.avatarFit === 'contain');
-    $('.pchange', f).textContent = state.avatar ? 'Change picture' : "Add Akari's picture";
+    if (face) {
+      if (img.getAttribute('src') !== face.url) {
+        img.src = face.url;
+        img.classList.remove('swap'); void img.offsetWidth; img.classList.add('swap');
+      }
+    } else img.removeAttribute('src');
+    f.classList.toggle('has-img', !!face);
+    f.classList.toggle('contain', !!face && face.fit === 'contain');
+    $('.pchange', f).textContent = Object.keys(faces).length ? 'Expressions' : "Add Akari's picture";
   });
 }
-function handleFile(file) {
+let uploadMood = 'neutral';
+function handleFile(file, mood = 'neutral') {
   if (!file || !/^image\//.test(file.type)) return;
   const img = new Image();
   img.onload = () => {
-    const sc = Math.min(1, 900 / Math.max(img.width, img.height));
+    const sc = Math.min(1, 800 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
     const g = c.getContext('2d');
@@ -230,20 +303,26 @@ function handleFile(file) {
     // a transparent corner means a cut-out character: show the whole figure instead of cropping
     const corners = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]];
     const cut = corners.filter(([x, y]) => g.getImageData(x, y, 1, 1).data[3] < 200).length >= 2;
-    let url = c.toDataURL('image/webp', .9);
-    if (!url.startsWith('data:image/webp')) url = cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9);
-    const prev = [state.avatar, state.avatarFit];
-    state.avatar = url; state.avatarFit = cut ? 'contain' : 'cover';
-    try { localStorage.setItem(STORE, JSON.stringify(state)); }
-    catch { [state.avatar, state.avatarFit] = prev; return say("That picture's too big to save. Try a smaller one.", 'annoyed'); }
-    applyAvatar();
-    say("W‑wait, where did you get that picture of me?! …It's fine. It's a good one. Whatever.", 'flustered');
+    let url = c.toDataURL('image/webp', .88);
+    if (!url.startsWith('data:image/webp')) url = cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .88);
+    const prev = faces[mood];
+    faces[mood] = { url, fit: cut ? 'contain' : 'cover' };
+    try { saveFaces(); }
+    catch {
+      if (prev) faces[mood] = prev; else delete faces[mood];
+      return say("That picture's too big to save — there's no room left. Try a smaller one, or remove another expression.", 'annoyed');
+    }
+    renderFaceGrid();
+    const label = (FACE_ORDER.find(f => f[0] === mood) || [, 'Default'])[1].toLowerCase();
+    if (mood === 'neutral') say("W‑wait, where did you get that picture of me?! …It's fine. It's a good one. Whatever.", 'flustered');
+    else say(`So *that's* my ${label} face? …Hmph. Fine. I'll allow it.`, mood);
   };
   img.src = URL.createObjectURL(file);
 }
 function setView(html) {
   $('#stage').innerHTML = `<div class="view">${html}</div>`;
   window.scrollTo(0, 0);
+  Sfx.play('page');
 }
 
 /* ---------- Views ---------- */
@@ -409,6 +488,7 @@ function selectOpt(i) {
   if (!S || S.q.answered || S.over) return;
   const q = getQ(S.ids[S.i]);
   if (q.t !== 'mc' || i >= q.o.length) return;
+  if (S.q.sel !== i) Sfx.play('select');
   S.q.sel = i;
   $$('.opt').forEach((b, k) => b.classList.toggle('sel', k === i));
 }
@@ -498,6 +578,7 @@ function finish(ok) {
     if (!state.mistakes.includes(id)) state.mistakes.push(id);
   }
   save(); updatePoints();
+  Sfx.play(ok ? 'correct' : 'wrong');
 
   // lock inputs + show the answer
   $$('.opt, .field').forEach(el => { el.disabled = true; });
@@ -518,6 +599,7 @@ function finish(ok) {
   const line = ok ? (L.streak[S.streak] || pick(S.q.hinted ? L.rightHint : L.right)) : pick(L.wrong);
   const after = rankOf(state.points).title;
   const extra = q.exp + (after !== before ? ' ' + L.rankUp.replace('{rank}', esc(after)) : '');
+  if (after !== before) Sfx.play('rankup');
   say(line[1] + ' ' + extra, after !== before ? 'flustered' : line[0]);
 
   const last = S.i >= S.ids.length - 1;
@@ -541,6 +623,7 @@ function hint() {
   if (!S || S.q.answered || S.q.hinted) return;
   S.q.hinted = true;
   $('#hintBtn').disabled = true;
+  Sfx.play('hint');
   say(pick(L.hint) + ' ' + getQ(S.ids[S.i]).hint, 'thinking');
 }
 
@@ -565,6 +648,7 @@ function results() {
     </section>`);
   const [, mood, text] = L.results.find(r => pct >= r[0]);
   say(text.replace('{pct}', pct), mood);
+  setTimeout(() => Sfx.play(pct >= 70 ? 'win' : 'meh'), 350);
   setTimeout(() => { const r = $('.ring'); if (r) r.style.setProperty('--p', pct); }, 60);
 }
 
@@ -628,33 +712,101 @@ document.addEventListener('pointermove', e => {
 
 /* ---------- Settings ---------- */
 const dlg = $('#settings');
-$('#settingsBtn').addEventListener('click', () => {
+function fillVoices() {
+  const sel = $('#voiceName');
+  const names = window.Voice ? Voice.list() : [];
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    : '<option value="">Default voice</option>';
+  sel.value = Voice && Voice.current() || '';
+}
+function renderFaceGrid() {
+  const grid = $('#faces');
+  grid.innerHTML = FACE_ORDER.map(([m, label]) => `<div class="face-slot ${faces[m] ? 'set' : ''}" data-mood="${m}" role="button" tabindex="0" aria-label="${label} picture">
+      <div class="fthumb"><span>+</span></div><small>${label}</small>
+      ${faces[m] ? `<button type="button" class="fclear" data-clear="${m}" aria-label="Remove ${label} picture">×</button>` : ''}
+    </div>`).join('');
+  $$('.face-slot', grid).forEach(s => {
+    const f = faces[s.dataset.mood];
+    if (f) $('.fthumb', s).style.backgroundImage = `url("${f.url}")`;
+  });
+  applyFace();
+}
+function openSettings(toFaces = false) {
   $('#setName').value = state.name;
   $('#calmIn').checked = !!state.calm;
+  $('#voiceMode').value = state.sound.voice;
+  $('#musicIn').checked = state.sound.music;
+  $('#sfxIn').checked = state.sound.sfx;
+  fillVoices();
+  renderFaceGrid();
   dlg.showModal();
+  if (toFaces) $('#facesLbl').scrollIntoView({ block: 'start' });
+}
+$('#settingsBtn').addEventListener('click', () => { Sfx.play('tap'); openSettings(); });
+window.Voice && Voice.onList(() => { if (dlg.open) fillVoices(); });
+$('#faces').addEventListener('click', e => {
+  const clr = e.target.closest('[data-clear]');
+  if (clr) { delete faces[clr.dataset.clear]; try { saveFaces(); } catch {} renderFaceGrid(); return; }
+  const slot = e.target.closest('.face-slot');
+  if (slot) { uploadMood = slot.dataset.mood; $('#faceIn').click(); }
 });
+$('#faces').addEventListener('keydown', e => {
+  const slot = e.target.closest('.face-slot');
+  if (slot && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); uploadMood = slot.dataset.mood; $('#faceIn').click(); }
+});
+$('#faces').addEventListener('dragover', e => { if (e.target.closest('.face-slot')) e.preventDefault(); });
+$('#faces').addEventListener('drop', e => {
+  const slot = e.target.closest('.face-slot');
+  if (!slot) return;
+  e.preventDefault();
+  handleFile(e.dataTransfer.files[0], slot.dataset.mood);
+});
+$('#faceIn').addEventListener('change', e => { handleFile(e.target.files && e.target.files[0], uploadMood); e.target.value = ''; });
+$('#voiceMode').addEventListener('change', e => { state.sound.voice = e.target.value; save(); if (e.target.value !== 'speech') Voice.stop(); });
+$('#voiceName').addEventListener('change', e => { state.sound.voiceName = e.target.value; save(); Voice.setPreferred(e.target.value); });
+$('#voiceTest').addEventListener('click', () => {
+  if (state.sound.voice === 'off') { state.sound.voice = 'speech'; $('#voiceMode').value = 'speech'; save(); }
+  if (state.sound.muted) setMuted(false);
+  say("This is my voice. …Don't make it weird, {name}. One cubic centimeter equals one milliliter. Two point oh two plus eight point oh one two is ten point oh three.", 'smug');
+});
+$('#musicIn').addEventListener('change', e => { state.sound.music = e.target.checked; save(); Sfx.setMusic(e.target.checked); });
+$('#sfxIn').addEventListener('change', e => { state.sound.sfx = e.target.checked; save(); Sfx.setSfx(e.target.checked); });
+function setMuted(on) {
+  state.sound.muted = on; save();
+  Sfx.setMuted(on);
+  if (on) Voice.stop();
+  document.body.classList.toggle('muted', on);
+  $('#muteBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('#muteBtn').title = on ? 'Sound off' : 'Sound on';
+}
+$('#muteBtn').addEventListener('click', () => { setMuted(!state.sound.muted); Sfx.play('tap'); });
 dlg.addEventListener('close', () => {
   const v = $('#setName').value.trim();
   if (v && v !== state.name) { state.name = v.slice(0, 24); save(); say("{name}? …Fine. I'll call you that.", 'smug'); }
 });
 $('#avatarIn').addEventListener('change', e => {
-  handleFile(e.target.files && e.target.files[0]);
+  handleFile(e.target.files && e.target.files[0], uploadMood);
   e.target.value = '';
 });
-$('#avatarClear').addEventListener('click', () => { state.avatar = ''; state.avatarFit = 'cover'; save(); applyAvatar(); });
+$('#avatarClear').addEventListener('click', () => { faces = {}; try { saveFaces(); } catch {} renderFaceGrid(); });
 $('#calmIn').addEventListener('change', e => { state.calm = e.target.checked; save(); window.BG && BG.setCalm(state.calm); });
 $('#resetBtn').addEventListener('click', () => {
   if (!confirm('Reset all progress and couple points?')) return;
-  const { name, avatar, avatarFit, calm } = state;
-  state = { ...DEFAULTS, done: {}, mistakes: [], best: {}, name, avatar, avatarFit, calm };
+  const { name, calm, sound } = state;
+  state = { ...DEFAULTS, done: {}, mistakes: [], best: {}, name, calm, sound };
   save(); updatePoints(); dlg.close(); home(false);
   say("Reset everything? …Fine. A fresh start. Don't waste it, {name}.", 'sigh');
 });
 
 /* ---------- Boot ---------- */
 buildFrames();
-applyAvatar();
+applyFace('neutral');
 if (state.calm && window.BG) BG.setCalm(true);
+Sfx.setSfx(state.sound.sfx);
+Sfx.setMusic(state.sound.music);
+setMuted(state.sound.muted);
+if (state.sound.voiceName) Voice.setPreferred(state.sound.voiceName);
 updatePoints();
 if (state.name) home(); else intro();
 })();

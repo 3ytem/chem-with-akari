@@ -23,6 +23,10 @@
   </button>
   <div class="brand">Chem Review <span>with Akari</span></div>
   <div class="points glass" id="points" title="Couple points"><span class="heart">♥</span><b id="pointsNum">0</b><small id="rankName"></small></div>
+  <button class="icon-btn" id="muteBtn" aria-label="Sound" aria-pressed="false" title="Sound on">
+    <svg class="ic-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg class="ic-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+  </button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
@@ -30,7 +34,7 @@
 
 <aside class="portrait glass" id="portrait" aria-label="Akari Watanabe">
   <div class="pframe" data-frame></div>
-  <div class="pname"><b>Akari Watanabe</b><span class="mood-label">Your practice partner</span></div>
+  <div class="pname"><b>Akari Watanabe <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></b><span class="mood-label">Your practice partner</span></div>
 </aside>
 
 <main id="stage" class="stage"></main>
@@ -38,7 +42,7 @@
 <section class="dialogue glass" id="dialogue" aria-live="polite">
   <div class="dlg-avatar"><div class="pframe" data-frame></div></div>
   <div class="dbody">
-    <div class="nametag">Akari Watanabe <span class="mood-label sub"></span><span class="tap">tap to skip</span></div>
+    <div class="nametag">Akari Watanabe <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mood-label sub"></span><span class="tap">tap to skip</span></div>
     <div class="say" id="say"></div>
   </div>
 </section>
@@ -50,12 +54,21 @@
     <h2>Settings</h2>
     <label class="lbl" for="setName">What Akari calls you</label>
     <input class="field" id="setName" maxlength="24" autocomplete="off">
-    <div class="lbl">Akari's picture</div>
-    <p class="small">Use your own picture of Akari — a cut-out PNG with a transparent background looks best. You can also drag an image onto her portrait. It stays on this device only.</p>
-    <div class="row">
-      <label class="btn glass file-btn" for="avatarIn">Choose image</label>
-      <button type="button" class="btn glass" id="avatarClear">Use silhouette</button>
+    <div class="lbl">Sound</div>
+    <div class="two">
+      <label class="sel">Akari's voice
+        <select class="field" id="voiceMode"><option value="speech">Talks out loud</option><option value="blips">Text blips</option><option value="off">Silent</option></select></label>
+      <label class="sel">Voice
+        <select class="field" id="voiceName"></select></label>
     </div>
+    <div class="row"><button type="button" class="btn glass" id="voiceTest">Test her voice</button></div>
+    <label class="check"><input type="checkbox" id="musicIn"> Background music</label>
+    <label class="check"><input type="checkbox" id="sfxIn"> Sound effects</label>
+    <div class="lbl" id="facesLbl">Akari's expressions</div>
+    <p class="small">Add a picture for each expression — she switches to it when she feels that way. <b>Default</b> is used for any expression without its own picture. Click a slot or drop an image on it. Cut-out PNGs with a transparent background look best. Pictures stay on this device only.</p>
+    <div class="faces" id="faces"></div>
+    <input type="file" id="faceIn" accept="image/*" hidden>
+    <div class="row"><button type="button" class="btn glass" id="avatarClear">Remove all pictures</button></div>
     <div class="lbl">Background</div>
     <label class="check"><input type="checkbox" id="calmIn"> Calm mode (no moving background, smoother on slower Chromebooks)</label>
     <div class="lbl">Progress</div>
@@ -68,6 +81,7 @@
 </dialog>
 
 <script src="bg.js"></script>
+<script src="audio.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
