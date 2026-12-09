@@ -6,7 +6,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 /* ---------- State ---------- */
 const STORE = 'akari-chem-v1';
-const DEFAULTS = { name: '', points: 0, done: {}, mistakes: [], avatar: '', best: {} };
+const DEFAULTS = { name: '', points: 0, done: {}, mistakes: [], avatar: '', avatarFit: 'cover', best: {}, calm: false };
 let state;
 try { state = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE) || '{}')); }
 catch { state = { ...DEFAULTS }; }
@@ -101,7 +101,55 @@ const L = {
     [0, 'sigh', "{pct}%… Okay. We're starting from the lesson. Together. Don't argue."],
   ],
 };
-const MOODS = { neutral: '😌', smug: '😏', happy: '😊', annoyed: '😤', flustered: '😳', proud: '✨', thinking: '🤔', sigh: '😮‍💨' };
+const MOOD_LABEL = { neutral: 'Your practice partner', smug: 'Smug', happy: 'Pleased', annoyed: 'Annoyed', flustered: 'Flustered', proud: 'Proud (secretly)', thinking: 'Thinking', sigh: 'Sighing' };
+
+/* Original silhouette used until the player adds their own picture of Akari. */
+let silN = 0;
+function silhouette() {
+  const k = 'sil' + (silN++);
+  return `<svg class="psil" viewBox="0 0 300 400" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <defs>
+    <radialGradient id="${k}sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff4d6"/><stop offset=".35" stop-color="#ffd6a0" stop-opacity=".9"/><stop offset="1" stop-color="#ff9fae" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${k}hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d1f5c"/><stop offset="1" stop-color="#1c0c30"/></linearGradient>
+    <linearGradient id="${k}skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d2870"/><stop offset="1" stop-color="#2e1648"/></linearGradient>
+    <linearGradient id="${k}rim" x1="0" y1="0" x2="1" y2="0"><stop offset=".42" stop-color="#ffb8d8" stop-opacity="0"/><stop offset="1" stop-color="#ffd9b8" stop-opacity=".95"/></linearGradient>
+  </defs>
+  <circle cx="160" cy="150" r="120" fill="url(#${k}sun)"/>
+  <g stroke="url(#${k}rim)" stroke-width="2.2" stroke-linejoin="round">
+    <path fill="url(#${k}hair)" d="M150 62C96 62 72 104 74 160C76 222 66 290 52 372C80 384 118 388 150 388C182 388 220 384 248 372C234 290 224 222 226 160C228 104 204 62 150 62Z"/>
+    <path fill="url(#${k}hair)" d="M38 400C42 330 92 292 150 286C208 292 258 330 262 400Z"/>
+    <path fill="url(#${k}skin)" d="M134 205C136 240 134 262 128 290L172 290C166 262 164 240 166 205Z"/>
+    <path fill="url(#${k}skin)" d="M150 88C118 88 106 116 108 150C110 186 128 216 150 226C172 216 190 186 192 150C194 116 182 88 150 88Z"/>
+    <path fill="url(#${k}hair)" d="M100 150C92 98 118 66 152 66C190 66 210 100 202 152C196 132 188 118 178 108C176 124 172 134 164 142C162 126 156 114 148 106C142 122 132 134 118 140C122 126 120 116 116 110C110 122 104 136 100 150Z"/>
+    <path fill="url(#${k}hair)" d="M108 140C98 200 94 262 102 330C114 290 120 230 120 170Z"/>
+    <path fill="url(#${k}hair)" d="M192 140C202 200 206 262 198 330C186 290 180 230 180 170Z"/>
+  </g>
+  <path fill="#f6eaff" opacity=".9" d="M126 290L150 334L174 290Z"/>
+  <path fill="none" stroke="rgba(255,215,240,.25)" stroke-width="2" d="M126 290L104 400M174 290L196 400"/>
+  <g fill="#ff6fae"><path d="M150 318L127 304L130 334Z"/><path d="M150 318L173 304L170 334Z"/><path d="M147 322L137 357L147 351Z"/><path d="M153 322L163 357L153 351Z"/><circle cx="150" cy="319" r="5.5" fill="#ff8cc0"/></g>
+  <path fill="#ffd98a" d="M186 88L189.5 97.5L199 101L189.5 104.5L186 114L182.5 104.5L173 101L182.5 97.5Z"/>
+</svg>`;
+}
+function buildFrames() {
+  $$('[data-frame]').forEach(f => {
+    f.innerHTML = `<div class="ppose"><div class="pchar">${silhouette()}<img class="akari-img" alt="Akari Watanabe"></div></div>
+      <div class="pshine"></div><button type="button" class="btn glass pchange">Add Akari's picture</button>`;
+    const pc = $('.pchar', f);
+    pc.addEventListener('animationend', e => { if (e.target === pc) pc.classList.remove('react'); });
+    $('.pchange', f).addEventListener('click', e => { e.stopPropagation(); $('#avatarIn').click(); });
+    f.addEventListener('dragover', e => { e.preventDefault(); f.classList.add('drag'); });
+    f.addEventListener('dragleave', () => f.classList.remove('drag'));
+    f.addEventListener('drop', e => { e.preventDefault(); f.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+  });
+}
+function setMood(mood) {
+  document.body.dataset.mood = mood;
+  $$('.mood-label').forEach(el => { el.textContent = MOOD_LABEL[mood] || MOOD_LABEL.neutral; });
+  $$('.pchar').forEach(el => {
+    el.classList.remove('react'); void el.offsetWidth;
+    el.dataset.react = mood; el.classList.add('react');
+  });
+}
 
 let lastPick = new Map();
 function pick(arr) {
@@ -136,10 +184,7 @@ function say(text, mood = 'neutral') {
   el.classList.remove('done');
   el.innerHTML = wordify(named(fmt(text)));
   el.scrollTop = 0;
-  $('#dialogue').dataset.mood = mood;
-  const m = $('#mood');
-  m.textContent = MOODS[mood] || MOODS.neutral;
-  m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump');
+  setMood(mood);
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => el.classList.add('done'), $$('.w', el).length * 20 + 450);
   syncPanel();
@@ -164,13 +209,37 @@ function popPoints(n) {
   setTimeout(() => p.remove(), 1200);
 }
 function applyAvatar() {
-  const f = $('#face');
-  f.textContent = '';
-  if (state.avatar) {
-    const img = new Image(); img.alt = ''; img.src = state.avatar; f.appendChild(img);
-  } else {
-    const s = document.createElement('span'); s.textContent = 'A'; f.appendChild(s);
-  }
+  $$('[data-frame]').forEach(f => {
+    const img = $('.akari-img', f);
+    if (state.avatar) img.src = state.avatar; else img.removeAttribute('src');
+    f.classList.toggle('has-img', !!state.avatar);
+    f.classList.toggle('contain', state.avatarFit === 'contain');
+    $('.pchange', f).textContent = state.avatar ? 'Change picture' : "Add Akari's picture";
+  });
+}
+function handleFile(file) {
+  if (!file || !/^image\//.test(file.type)) return;
+  const img = new Image();
+  img.onload = () => {
+    const sc = Math.min(1, 900 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    // a transparent corner means a cut-out character: show the whole figure instead of cropping
+    const corners = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]];
+    const cut = corners.filter(([x, y]) => g.getImageData(x, y, 1, 1).data[3] < 200).length >= 2;
+    let url = c.toDataURL('image/webp', .9);
+    if (!url.startsWith('data:image/webp')) url = cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .9);
+    const prev = [state.avatar, state.avatarFit];
+    state.avatar = url; state.avatarFit = cut ? 'contain' : 'cover';
+    try { localStorage.setItem(STORE, JSON.stringify(state)); }
+    catch { [state.avatar, state.avatarFit] = prev; return say("That picture's too big to save. Try a smaller one.", 'annoyed'); }
+    applyAvatar();
+    say("W‑wait, where did you get that picture of me?! …It's fine. It's a good one. Whatever.", 'flustered');
+  };
+  img.src = URL.createObjectURL(file);
 }
 function setView(html) {
   $('#stage').innerHTML = `<div class="view">${html}</div>`;
@@ -561,6 +630,7 @@ document.addEventListener('pointermove', e => {
 const dlg = $('#settings');
 $('#settingsBtn').addEventListener('click', () => {
   $('#setName').value = state.name;
+  $('#calmIn').checked = !!state.calm;
   dlg.showModal();
 });
 dlg.addEventListener('close', () => {
@@ -568,32 +638,23 @@ dlg.addEventListener('close', () => {
   if (v && v !== state.name) { state.name = v.slice(0, 24); save(); say("{name}? …Fine. I'll call you that.", 'smug'); }
 });
 $('#avatarIn').addEventListener('change', e => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const img = new Image();
-  img.onload = () => {
-    const c = document.createElement('canvas'), S = 320;
-    c.width = c.height = S;
-    const s = Math.min(img.width, img.height);
-    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2 * 0.6, s, s, 0, 0, S, S);
-    state.avatar = c.toDataURL('image/jpeg', .86);
-    save(); applyAvatar(); URL.revokeObjectURL(img.src);
-    say("W‑wait, where did you get that picture of me?! …It's fine. It's a good one. Whatever.", 'flustered');
-  };
-  img.src = URL.createObjectURL(file);
+  handleFile(e.target.files && e.target.files[0]);
   e.target.value = '';
 });
-$('#avatarClear').addEventListener('click', () => { state.avatar = ''; save(); applyAvatar(); });
+$('#avatarClear').addEventListener('click', () => { state.avatar = ''; state.avatarFit = 'cover'; save(); applyAvatar(); });
+$('#calmIn').addEventListener('change', e => { state.calm = e.target.checked; save(); window.BG && BG.setCalm(state.calm); });
 $('#resetBtn').addEventListener('click', () => {
   if (!confirm('Reset all progress and couple points?')) return;
-  const { name, avatar } = state;
-  state = { ...DEFAULTS, done: {}, mistakes: [], best: {}, name, avatar };
+  const { name, avatar, avatarFit, calm } = state;
+  state = { ...DEFAULTS, done: {}, mistakes: [], best: {}, name, avatar, avatarFit, calm };
   save(); updatePoints(); dlg.close(); home(false);
   say("Reset everything? …Fine. A fresh start. Don't waste it, {name}.", 'sigh');
 });
 
 /* ---------- Boot ---------- */
+buildFrames();
 applyAvatar();
+if (state.calm && window.BG) BG.setCalm(true);
 updatePoints();
 if (state.name) home(); else intro();
 })();

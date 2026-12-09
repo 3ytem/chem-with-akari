@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chem Review with Akari</title>
 <meta name="description" content="A liquid-glass chemistry review: measurement, matter, atoms, nomenclature and moles, taught by Akari Watanabe.">
-<meta name="theme-color" content="#1b1238">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffc98f'/%3E%3Cstop offset='.5' stop-color='%23ff7ab8'/%3E%3Cstop offset='1' stop-color='%239b7bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Georgia' font-style='italic' font-size='34' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#23195a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a2a78'/%3E%3Cstop offset='.6' stop-color='%23d2648a'/%3E%3Cstop offset='1' stop-color='%23ffc08a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Georgia' font-style='italic' font-size='34' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-mood="neutral">
 <div class="bg" aria-hidden="true">
-  <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i><i class="blob b5"></i>
-  <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="orb o4"></i>
-  <div class="dots"></div>
+  <div class="sky"></div>
+  <div class="sun"></div>
+  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i>
+  <div class="grain"></div>
 </div>
 
 <header class="topbar glass" id="topbar">
@@ -27,18 +28,22 @@
   </button>
 </header>
 
+<aside class="portrait glass" id="portrait" aria-label="Akari Watanabe">
+  <div class="pframe" data-frame></div>
+  <div class="pname"><b>Akari Watanabe</b><span class="mood-label">Your practice partner</span></div>
+</aside>
+
 <main id="stage" class="stage"></main>
 
-<section class="dialogue glass" id="dialogue" aria-live="polite" data-mood="neutral">
-  <div class="avatar" id="avatar">
-    <div class="face" id="face"><span>A</span></div>
-    <span class="mood glass" id="mood">😌</span>
-  </div>
+<section class="dialogue glass" id="dialogue" aria-live="polite">
+  <div class="dlg-avatar"><div class="pframe" data-frame></div></div>
   <div class="dbody">
-    <div class="nametag">Akari Watanabe <span class="tap">tap to skip</span></div>
+    <div class="nametag">Akari Watanabe <span class="mood-label sub"></span><span class="tap">tap to skip</span></div>
     <div class="say" id="say"></div>
   </div>
 </section>
+
+<input type="file" id="avatarIn" accept="image/*" hidden>
 
 <dialog id="settings" class="modal glass">
   <form method="dialog" class="modal-inner">
@@ -46,11 +51,13 @@
     <label class="lbl" for="setName">What Akari calls you</label>
     <input class="field" id="setName" maxlength="24" autocomplete="off">
     <div class="lbl">Akari's picture</div>
-    <p class="small">Add your own picture of Akari. It stays on this device only.</p>
+    <p class="small">Use your own picture of Akari — a cut-out PNG with a transparent background looks best. You can also drag an image onto her portrait. It stays on this device only.</p>
     <div class="row">
-      <label class="btn glass file-btn">Choose image<input type="file" id="avatarIn" accept="image/*" hidden></label>
-      <button type="button" class="btn glass" id="avatarClear">Remove</button>
+      <label class="btn glass file-btn" for="avatarIn">Choose image</label>
+      <button type="button" class="btn glass" id="avatarClear">Use silhouette</button>
     </div>
+    <div class="lbl">Background</div>
+    <label class="check"><input type="checkbox" id="calmIn"> Calm mode (no moving background, smoother on slower Chromebooks)</label>
     <div class="lbl">Progress</div>
     <div class="row">
       <button type="button" class="btn glass danger" id="resetBtn">Reset all progress</button>
@@ -60,6 +67,7 @@
   </form>
 </dialog>
 
+<script src="bg.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
