@@ -10,6 +10,7 @@ window.TOPICS = [
   lesson: [
     { title: 'Scientific notation', mood: 'smug',
       say: "Scientific notation is just a lazy way to write huge or tiny numbers. Slide the decimal until ONE nonzero digit is in front. Number smaller than 1? Negative exponent. Bigger than 10? Positive. That's it. Even you can do that.",
+      plain: "Scientific notation is a short way to write huge or tiny numbers. Slide the decimal until ONE nonzero digit is in front. Number smaller than 1? Negative exponent. Bigger than 10? Positive. That's it.",
       board: `<p class="big">a × 10^{n} <small>where 1 ≤ a &lt; 10</small></p>
         <ul class="rules"><li>Move the decimal until <b>one nonzero digit</b> sits in front of it.</li>
         <li>Number <b>smaller than 1</b> → exponent is <b>negative</b>.</li>
@@ -25,17 +26,20 @@ window.TOPICS = [
         <div class="ex"><span>0.010100 → 5</span><span>1.250100 → 7</span><span>500 → 1</span><span>500. → 3</span><span>4500000.0 → 8</span></div>` },
     { title: 'Rounding', mood: 'neutral',
       say: "Rounding: keep the number of digits you need, then peek at the very next digit. 5 or more, round up. Less than 5, leave it. And don't you dare round 590 to 6 — it's 600. The size of the number doesn't change!",
+      plain: "Rounding: keep the number of digits you need, then peek at the very next digit. 5 or more, round up. Less than 5, leave it. And careful — 590 rounded to one sig fig is 600, not 6. The size of the number doesn't change!",
       board: `<ul class="rules"><li>Count off the sig figs you're keeping.</li>
         <li>Look at the <b>next digit</b>: <b>5 or higher → round up</b>, 4 or lower → stay.</li>
         <li>Fill with zeros (or use sci. notation) so the number keeps its size.</li></ul>
         <div class="ex"><span>68.7|5 → 68.8</span><span>2.3|5 → 2.4</span><span>5|90 → 600 = 6 × 10^{2}</span></div>` },
     { title: 'Sig figs in math', mood: 'annoyed',
       say: "This is where people lose points. OUR points. Multiplying or dividing? The answer gets the fewest SIG FIGS. Adding or subtracting? The fewest DECIMAL PLACES. Different rules. Don't mix them up.",
+      plain: "This is where people lose points. Multiplying or dividing? The answer gets the fewest SIG FIGS. Adding or subtracting? The fewest DECIMAL PLACES. Different rules. Don't mix them up.",
       board: `<div class="two-col"><div><h4>× and ÷</h4><p>Answer has the <b>fewest sig figs</b> of any number used.</p><div class="ex"><span>3.215 × 13.2 = 42.4</span><span>106 ÷ 1.9 = 56</span></div></div>
         <div><h4>+ and −</h4><p>Answer has the <b>fewest decimal places</b>.</p><div class="ex"><span>2.02 + 8.012 = 10.03</span></div></div></div>
         <p class="note">Exact numbers (like 12 in = 1 ft, or 100 cm = 1 m) never limit sig figs.</p>` },
     { title: 'Metric prefixes', mood: 'smug',
       say: "Memorize these. Kilo is a thousand, centi is a hundredth, milli is a thousandth. So 100 centimeters in a meter, 1000 grams in a kilogram, 1000 milliseconds in a second. If you get these wrong on the test I'm pretending I don't know you.",
+      plain: "Memorize these. Kilo is a thousand, centi is a hundredth, milli is a thousandth. So 100 centimeters in a meter, 1000 grams in a kilogram, 1000 milliseconds in a second. These show up everywhere.",
       board: `<table class="tbl"><tr><th>Prefix</th><th>Symbol</th><th>Means</th><th>Example</th></tr>
         <tr><td>kilo</td><td>k</td><td>10^{3}</td><td>1 kg = 1000 g</td></tr>
         <tr><td>centi</td><td>c</td><td>10^{−2}</td><td>1 m = 100 cm</td></tr>
@@ -161,6 +165,7 @@ window.TOPICS = [
         <tr><td><b>Gas</b></td><td>Far apart, moving fast, compressible</td><td>Takes container's</td><td>Fills container</td></tr></table>` },
     { title: 'Classifying matter', mood: 'smug',
       say: "Pure substance means one thing all the way through: an element like gold, or a compound like water or sugar. A mixture is stuff thrown together. If it looks the same everywhere — iced tea, air, sugar water — it's homogeneous. If you can see the different parts, like trail mix, it's heterogeneous. Like you and me. …Forget I said that.",
+      plain: "Pure substance means one thing all the way through: an element like gold, or a compound like water or sugar. A mixture is stuff thrown together. If it looks the same everywhere — iced tea, air, sugar water — it's homogeneous. If you can see the different parts, like trail mix, it's heterogeneous.",
       board: `<div class="tree"><div class="node root">Matter</div>
         <div class="branches"><div><div class="node">Pure substance</div><div class="leaves"><span><b>Element</b> — one kind of atom<br><i>gold, neon</i></span><span><b>Compound</b> — fixed formula<br><i>water, sugar C_{12}H_{22}O_{11}</i></span></div></div>
         <div><div class="node">Mixture</div><div class="leaves"><span><b>Homogeneous</b> (solution) — uniform<br><i>iced tea, air, sugar water</i></span><span><b>Heterogeneous</b> — visibly different parts<br><i>trail mix, Lucky Charms</i></span></div></div></div></div>` },
@@ -402,6 +407,7 @@ window.TOPICS = [
         <li>Group 1, group 2, Al, Zn, Ag have one charge → no numeral.</li></ul>` },
     { title: 'Polyatomic ions', mood: 'annoyed',
       say: "Polyatomic ions are a group of atoms with one charge. Memorize them — nitrate, sulfate, hydroxide, carbonate, acetate, ammonium. If you need more than one, wrap it in parentheses. And nitrate is NOT nitride. I will be checking.",
+      plain: "Polyatomic ions are a group of atoms with one charge. Memorize them — nitrate, sulfate, hydroxide, carbonate, acetate, ammonium. If you need more than one, wrap it in parentheses. And nitrate is NOT nitride — easy to mix up.",
       board: `<table class="tbl"><tr><th>Name</th><th>Formula</th><th>Name</th><th>Formula</th></tr>
         <tr><td>nitrate</td><td>NO_{3}^{−}</td><td>hydroxide</td><td>OH^{−}</td></tr>
         <tr><td>sulfate</td><td>SO_{4}^{2−}</td><td>carbonate</td><td>CO_{3}^{2−}</td></tr>
@@ -513,6 +519,7 @@ window.TOPICS = [
         <p class="note">Diatomic trap: 1.50 mol F_{2} = 9.03 × 10^{23} <b>molecules</b> = 1.81 × 10^{24} <b>atoms</b></p>` },
     { title: 'Molar mass', mood: 'smug',
       say: "Molar mass is the mass of one mole, in grams per mole — just add up the atomic masses from the periodic table. O2 is 2 times 16, so 32. Carbon dioxide is 44.01. Count the parentheses properly or I'm taking your calculator away.",
+      plain: "Molar mass is the mass of one mole, in grams per mole — just add up the atomic masses from the periodic table. O2 is 2 times 16, so 32. Carbon dioxide is 44.01. Count the atoms inside parentheses carefully.",
       board: `<div class="ex"><span>O_{2}: 2 × 16.00 = 32.00 g/mol</span><span>CO_{2}: 12.01 + 2(16.00) = 44.01 g/mol</span><span>NO: 14.01 + 16.00 = 30.01 g/mol</span></div>
         <p class="note">Al_{2}(SO_{4})_{3}: 2(26.98) + 3(32.07) + 12(16.00) = <b>342.2 g/mol</b></p>` },
     { title: 'The road map', mood: 'thinking',

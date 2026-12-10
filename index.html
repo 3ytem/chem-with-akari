@@ -3,26 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chem Review with Akari</title>
-<meta name="description" content="A liquid-glass chemistry review: measurement, matter, atoms, nomenclature and moles, taught by Akari Watanabe.">
-<meta name="theme-color" content="#23195a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a2a78'/%3E%3Cstop offset='.6' stop-color='%23d2648a'/%3E%3Cstop offset='1' stop-color='%23ffc08a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Georgia' font-style='italic' font-size='34' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E">
+<title>Study Room</title>
+<meta name="description" content="Chemistry and history review with a tutor you design: lessons, quizzes and a tutor who reacts to every answer out loud.">
+<meta name="theme-color" content="#f4ecdf">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='54' height='54' rx='14' fill='%23221b36'/%3E%3Crect x='2' y='2' width='54' height='54' rx='14' fill='%23ff8fc0' stroke='%23221b36' stroke-width='4'/%3E%3Ctext x='29' y='42' font-family='Arial Black,Arial' font-weight='900' font-size='30' text-anchor='middle' fill='%23221b36'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-mood="neutral">
+<body data-mood="neutral" data-theme="paper">
 <div class="bg" aria-hidden="true">
-  <div class="sky"></div>
-  <div class="sun"></div>
-  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i>
-  <div class="grain"></div>
+  <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+  <svg class="squig" viewBox="0 0 400 80"><path d="M6 40 C40 6 70 6 100 40 S160 74 200 40 S260 6 300 40 S360 74 394 40"/></svg>
 </div>
 
 <header class="topbar glass" id="topbar">
   <button class="icon-btn" id="homeBtn" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
   </button>
-  <div class="brand">Chem Review <span>with Akari</span></div>
-  <div class="points glass" id="points" title="Couple points"><span class="heart">♥</span><b id="pointsNum">0</b><small id="rankName"></small></div>
+  <div class="brand"><b>Study Room</b> <span id="brandName"></span></div>
+  <div class="points glass" id="points" title="Points"><span class="heart" id="pointsIcon">♥</span><b id="pointsNum">0</b><small id="rankName"></small></div>
+  <button class="icon-btn" id="tutorBtn" aria-label="Tutors" title="Change or make a tutor">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M18.5 8v6M15.5 11h6"/></svg>
+  </button>
   <button class="icon-btn" id="muteBtn" aria-label="Sound" aria-pressed="false" title="Sound on">
     <svg class="ic-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     <svg class="ic-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
@@ -32,9 +36,9 @@
   </button>
 </header>
 
-<aside class="portrait glass" id="portrait" aria-label="Akari Watanabe">
+<aside class="portrait glass" id="portrait" aria-label="Your tutor">
   <div class="pframe" data-frame></div>
-  <div class="pname"><b>Akari Watanabe <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></b><span class="mood-label">Your practice partner</span></div>
+  <div class="pname"><b><span class="tname"></span> <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></b><span class="mood-label"></span></div>
 </aside>
 
 <main id="stage" class="stage"></main>
@@ -42,47 +46,66 @@
 <section class="dialogue glass" id="dialogue" aria-live="polite">
   <div class="dlg-avatar"><div class="pframe" data-frame></div></div>
   <div class="dbody">
-    <div class="nametag">Akari Watanabe <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mood-label sub"></span><span class="tap">tap to skip</span></div>
+    <div class="nametag"><span class="tname"></span> <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mood-label sub"></span></div>
+    <span class="tap">tap to skip</span>
     <div class="say" id="say"></div>
+    <span class="vstat" id="vstat"></span>
   </div>
 </section>
 
-<input type="file" id="avatarIn" accept="image/*" hidden>
+<input type="file" id="faceIn" accept="image/*" hidden>
 
 <dialog id="settings" class="modal glass">
   <form method="dialog" class="modal-inner">
     <h2>Settings</h2>
-    <label class="lbl" for="setName">What Akari calls you</label>
-    <input class="field" id="setName" maxlength="24" autocomplete="off">
-    <div class="lbl">Sound</div>
-    <div class="two">
-      <label class="sel">Akari's voice
-        <select class="field" id="voiceMode"><option value="speech">Talks out loud</option><option value="blips">Text blips</option><option value="off">Silent</option></select></label>
-      <label class="sel">Voice
-        <select class="field" id="voiceName"></select></label>
+    <div class="lbl">Tutor</div>
+    <p class="small">Studying with <b id="setTutorName"></b></p>
+    <div class="row">
+      <button type="button" class="btn glass" id="setEditTutor">Customize</button>
+      <button type="button" class="btn glass" id="setTutors">Switch or make a tutor</button>
     </div>
-    <div class="row"><button type="button" class="btn glass" id="voiceTest">Test her voice</button></div>
+    <label class="lbl" for="setName">What your tutor calls you</label>
+    <input class="field" id="setName" maxlength="24" autocomplete="off">
+    <div class="lbl">Voice</div>
+    <label class="selrow">How your tutor talks
+      <select class="field" id="voiceMode">
+        <option value="natural">Natural AI voice (free, runs on this device)</option>
+        <option value="browser">Basic browser voice</option>
+        <option value="blips">Text blips</option>
+        <option value="off">Silent</option>
+      </select></label>
+    <div class="vbox" id="vbox">
+      <p class="small" id="vstatText">The natural voice downloads once, then works offline.</p>
+      <div class="vbar"><i id="vbarFill"></i></div>
+      <label class="selrow">Voice model
+        <select class="field" id="vquality">
+          <option value="auto">Automatic (fast if your computer supports it)</option>
+          <option value="fast">Fast: 330 MB, uses your graphics chip</option>
+          <option value="light">Light: 90 MB, slower on most computers</option>
+        </select></label>
+    </div>
+    <div class="row"><button type="button" class="btn glass" id="voiceTest">Test voice</button></div>
+    <div class="lbl">Sound</div>
     <label class="check"><input type="checkbox" id="musicIn"> Background music</label>
     <label class="check"><input type="checkbox" id="sfxIn"> Sound effects</label>
-    <div class="lbl" id="facesLbl">Akari's expressions</div>
-    <p class="small">Add a picture for each expression — she switches to it when she feels that way. <b>Default</b> is used for any expression without its own picture. Click a slot or drop an image on it. Cut-out PNGs with a transparent background look best. Pictures stay on this device only.</p>
-    <div class="faces" id="faces"></div>
-    <input type="file" id="faceIn" accept="image/*" hidden>
-    <div class="row"><button type="button" class="btn glass" id="avatarClear">Remove all pictures</button></div>
-    <div class="lbl">Background</div>
-    <label class="check"><input type="checkbox" id="calmIn"> Calm mode (no moving background, smoother on slower Chromebooks)</label>
+    <div class="lbl">Look</div>
+    <label class="selrow">Theme
+      <select class="field" id="themeIn"><option value="paper">Paper (light)</option><option value="night">Midnight (dark)</option><option value="pop">Pop (loud yellow)</option></select></label>
+    <label class="check"><input type="checkbox" id="calmIn"> Calm mode (no moving background)</label>
     <div class="lbl">Progress</div>
     <div class="row">
       <button type="button" class="btn glass danger" id="resetBtn">Reset all progress</button>
     </div>
-    <p class="small credit">Fan-made study site. Akari Watanabe is from <i>More Than a Married Couple, But Not Lovers</i> by Yuki Kanamaru. Not affiliated with the series or its publishers.</p>
+    <p class="small credit" id="credit"></p>
     <div class="row end"><button class="btn glass primary" id="settingsSave" value="save">Done</button></div>
   </form>
 </dialog>
 
-<script src="bg.js"></script>
+<script src="avatar.js"></script>
 <script src="audio.js"></script>
 <script src="data.js"></script>
+<script src="history.js"></script>
+<script src="personas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
