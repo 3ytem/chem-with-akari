@@ -7,7 +7,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 /* ---------- State ---------- */
 const STORE = 'akari-chem-v1'; // old key name kept so nobody loses progress
 const SOUND_DEFAULTS = { voice: 'natural', quality: 'auto', music: true, sfx: true, muted: false };
-const DEFAULTS = { name: '', pts: {}, done: {}, mistakes: [], best: {}, calm: false, theme: 'paper', subject: 'chem', sound: SOUND_DEFAULTS };
+const DEFAULTS = { name: '', pts: {}, done: {}, mistakes: [], best: {}, calm: false, subject: 'chem', setup: false, sound: SOUND_DEFAULTS };
 let state;
 try { state = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE) || '{}')); }
 catch { state = { ...DEFAULTS }; }
@@ -20,10 +20,11 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); }
 const PERSONAS = window.PERSONAS, BONDS = window.BONDS;
 const TUTOR_KEY = 'chem-tutors-v1';
 const LINE_KEYS = ['greet', 'right', 'wrong', 'hint'];
+const ORB_STYLES = [['liquid', 'Liquid', 'A glossy blob that ripples when they talk'], ['crystal', 'Crystal', 'Faceted and sharp'], ['particles', 'Particles', 'A cloud of light'], ['globe', 'Globe', 'A core inside a wireframe globe']];
 const blankLines = () => Object.fromEntries(LINE_KEYS.map(k => [k, '']));
 const SUZU = { // the default tutor: an original character
   id: 'suzu', name: 'Suzu Ameya', nick: 'Suzu', from: '', pron: 'she', persona: 'tsundere', persona2: 'cheerful', mix: 20, bond: 'friends',
-  kvoice: 'af_heart', voiceName: '', pitch: 1, rate: 1, hue: 330, look: { ...window.Avatar.DEFAULT }, lines: blankLines(),
+  kvoice: 'af_heart', voiceName: '', pitch: 1, rate: 1, hue: 330, look: { orb: 'liquid' }, lines: blankLines(),
 };
 let tutors = null;
 try { tutors = JSON.parse(localStorage.getItem(TUTOR_KEY) || 'null'); } catch {}
@@ -37,7 +38,7 @@ if (!tutors || !Array.isArray(tutors.list) || !tutors.list.length) {
 if (state.points != null) { state.pts[tutors.active] = (state.pts[tutors.active] || 0) + state.points; delete state.points; save(); }
 tutors.list.forEach(t => {
   t.lines = Object.assign(blankLines(), t.lines);
-  t.look = Object.assign({}, window.Avatar.DEFAULT, t.look);
+  if (!t.look || !ORB_STYLES.some(o => o[0] === t.look.orb)) t.look = { orb: 'liquid' };
   if (t.mix == null) t.mix = 25;
 });
 const saveTutors = () => { try { localStorage.setItem(TUTOR_KEY, JSON.stringify(tutors)); } catch {} };
@@ -51,7 +52,7 @@ const short = (t = cur()) => (t.nick || '').trim() || (t.name || '').trim().spli
 const fullName = (t = cur()) => (t.name || '').trim() || 'New tutor';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const defaultK = t => t.kvoice || (t.pron === 'he' ? 'am_michael' : 'af_heart');
+const defaultK = t => t.kvoice || ({ he: 'am_michael', they: 'af_nova', it: 'am_echo' }[t.pron] || 'af_heart');
 
 // pictures, one per expression, kept per tutor in their own key (they're big)
 const faceKey = id => id === 'akari' ? 'akari-faces-v1' : 'chem-faces-' + id;
@@ -72,10 +73,10 @@ if (state.avatar) { // move the single picture from the first version
 
 /* ---------- Subjects ---------- */
 const SUBJECTS = [
-  { id: 'chem', label: 'Chemistry', word: 'chemistry', emoji: '🧪', hue: 190, topics: window.TOPICS },
-  { id: 'hist', label: 'History', word: 'history', emoji: '🏛️', hue: 30, topics: window.HISTORY_TOPICS },
+  { id: 'chem', label: 'Chemistry', word: 'chemistry', emoji: 'Ch', hue: 190, topics: window.TOPICS },
+  { id: 'hist', label: 'History', word: 'history', emoji: 'Hi', hue: 30, topics: window.HISTORY_TOPICS },
 ];
-SUBJECTS.forEach(sj => sj.topics.forEach(t => { t.subject = sj.id; }));
+SUBJECTS.forEach(sj => sj.topics.forEach((t, i) => { t.subject = sj.id; t.num = String(i + 1).padStart(2, '0'); t.emoji = ''; }));
 // history options are written with the answer in one spot; shuffle them so the letter isn't a giveaway
 window.HISTORY_TOPICS.forEach(t => t.qs.forEach(q => {
   if (q.t !== 'mc') return;
@@ -128,11 +129,13 @@ function fill(text, html = true) {
 }
 
 /* The drawn character, used until the player adds their own pictures. */
-const avatarOf = (t = cur(), still = false) => window.Avatar.svg(t.look, { hue: t.hue == null ? 330 : t.hue, still });
-const lookKey = (t = cur()) => JSON.stringify([t.look, t.hue]);
+const orbStyle = (t = cur()) => (t.look && t.look.orb) || 'liquid';
+const avatarOf = (t = cur()) => `<div class="orb-host" data-style="${orbStyle(t)}"></div>`;
+// a lightweight CSS orb for lists (too many 3D canvases would be wasteful)
+const orbThumb = t => `<div class="orb-css ${orbStyle(t)}" style="--th:${t.hue == null ? 330 : t.hue}"></div>`;
 function buildFrames(list = $$('[data-frame]')) {
   list.forEach(f => {
-    f.innerHTML = `<div class="ppose"><div class="pchar" data-look='${esc(lookKey())}'>${avatarOf()}<img class="akari-img" alt=""></div></div>
+    f.innerHTML = `<div class="ppose"><div class="pchar">${avatarOf()}<img class="akari-img" alt=""></div></div>
       <div class="pshine"></div><button type="button" class="btn glass pchange">Customize</button>`;
     const pc = $('.pchar', f);
     pc.addEventListener('animationend', e => { if (e.target === pc) pc.classList.remove('react'); });
@@ -191,7 +194,9 @@ function wordify(html) {
 
 /* ---------- The tutor speaks ---------- */
 let sayTimer;
+let lastSay = null;
 function say(text, mood = 'neutral', parts = null) {
+  lastSay = { text, mood, parts };
   const el = $('#say');
   el.classList.remove('done');
   el.innerHTML = wordify(named(fmt(fill(text))));
@@ -293,13 +298,7 @@ function applyTutor() {
   $('#brandName').textContent = 'with ' + short(active());
   document.title = 'Study Room · ' + short(active());
   document.documentElement.style.setProperty('--th', t.hue == null ? 330 : t.hue);
-  const key = lookKey(t);
-  $$('.pchar').forEach(pc => {
-    if (pc.dataset.look === key) return;
-    pc.dataset.look = key;
-    const old = $('.av', pc);
-    if (old) old.outerHTML = avatarOf(t);
-  });
+  $$('.pchar .orb-host').forEach(h => { h.dataset.style = orbStyle(t); });
   $$('.mood-label').forEach(el => { el.textContent = moodLabel(document.body.dataset.mood); });
   applyFace();
   if (window.Voice) Voice.setPreferred(t.voiceName || '', t.pron === 'he');
@@ -348,33 +347,55 @@ function setView(html, keepDraft = false) {
 /* ---------- Views ---------- */
 let session = null;
 
+// first visit (and once for everyone after the redesign): name the tutor and decide who they are
 function intro() {
   session = null;
-  const t = active(), p = P(t);
-  const total = countQs(ALL_TOPICS);
+  const t = active();
+  const isDefault = t.id === 'suzu' && t.name === SUZU.name;
+  const chips = (act, list, val) => list.map(([v, l, extra]) =>
+    `<button type="button" class="glass bchip ${val === v ? 'on' : ''}" data-act="${act}" data-id="${v}">${extra || ''}${esc(l)}</button>`).join('');
   setView(`
-    <section class="glass hero intro">
+    <section class="glass hero setup">
       <div>
-        <p class="eyebrow">Chemistry + History review · ${esc(p.label)} tutor</p>
-        <h1>Meet <span class="grad">${esc(short(t))}</span></h1>
-        <p class="lede">${ALL_TOPICS.length} topics, ${total} questions and one tutor who ${esc(p.tag)}. Make them look, sound and act however you want.</p>
-        <form class="namerow" id="nameForm">
-          <input class="field" id="nameIn" maxlength="24" placeholder="Your name" autocomplete="given-name" required>
-          <button class="btn glass primary">That's me</button>
+        <p class="eyebrow">Setup · takes a minute</p>
+        <h1>Who's teaching <em>you?</em></h1>
+        <p class="lede">Name them and decide who they are. Everything can be changed later in Customize.</p>
+        <form id="setupForm" class="setup-grid" autocomplete="off">
+          <label class="fld"><span>Your name</span><input class="field" id="suYou" maxlength="24" value="${esc(state.name)}" placeholder="What they call you" required></label>
+          <label class="fld"><span>Your tutor's name</span><input class="field" id="suName" maxlength="40" value="${isDefault ? '' : esc(t.name)}" placeholder="Anything: Atlas, Mia, Mr. Kim, Captain…" required></label>
+          <div class="fld wide"><span>They are</span><div class="chips">${chips('setupPron', [['he', 'A guy'], ['she', 'A girl'], ['they', 'Neither'], ['it', 'Something else']], t.pron)}</div></div>
+          <div class="fld wide"><span>Personality</span><div class="chips">${chips('setupPersona', Object.entries(PERSONAS).map(([k, p]) => [k, p.label]), t.persona)}</div></div>
+          <div class="fld wide"><span>Look</span><div class="chips">${chips('setupOrb', ORB_STYLES.map(([k, l]) => [k, l, `<span class="orb-css ${k} mini"></span>`]), orbStyle(t))}</div></div>
+          <div class="row wide"><button class="btn glass primary">Start studying →</button></div>
         </form>
-        <p class="small swap-tutor">Want someone else? <button type="button" class="linkish" data-act="tutors">Pick a different tutor or make your own</button></p>
       </div>
     </section>`);
-  sayLine(p.intro);
-  $('#nameForm').addEventListener('submit', e => {
+  say("Hi. Before we start: what's your name, what's mine, and who am I? Pick anything.", 'happy');
+  $('#suName').addEventListener('input', e => {
+    const v = e.target.value.trim();
+    if (v) { t.name = v.slice(0, 40); t.nick = v.length <= 14 ? v : v.split(/\s+/)[0].slice(0, 20); applyTutor(); }
+  });
+  $('#setupForm').addEventListener('submit', e => {
     e.preventDefault();
-    const v = $('#nameIn').value.trim();
-    if (!v) return;
-    state.name = v.slice(0, 24); save();
+    const you = $('#suYou').value.trim(), nm = $('#suName').value.trim();
+    if (!you || !nm) return;
+    state.name = you.slice(0, 24); state.setup = true; save();
+    t.name = nm.slice(0, 40); t.nick = nm.length <= 14 ? nm : nm.split(/\s+/)[0].slice(0, 20);
+    saveTutors(); applyTutor();
     home(false);
     sayLine(P().introDone);
   });
-  setTimeout(() => $('#nameIn') && $('#nameIn').focus(), 300);
+  setTimeout(() => { const f = state.name ? $('#suName') : $('#suYou'); f && f.focus({ preventScroll: true }); }, 300);
+}
+function setupPick(k, v) {
+  const t = active();
+  if (k === 'orb') t.look = { orb: v };
+  else if (k === 'pron') { t.pron = v; t.kvoice = ''; }
+  else if (k === 'persona') { t.persona = v; if (t.persona2 === v) t.persona2 = ''; }
+  saveTutors(); applyTutor();
+  $$(`[data-act="setup${cap(k)}"]`).forEach(b => b.classList.toggle('on', b.dataset.id === v));
+  if (k === 'persona') { const l = pick(P().right); say(l[1], l[0]); }
+  if (k === 'pron') sayLine(P().voiceTest);
 }
 
 function topicCard(t) {
@@ -382,7 +403,7 @@ function topicCard(t) {
   const done = t.qs.filter((_, i) => state.done[qid(t.id, i)]).length;
   const best = state.best[t.id];
   return `<article class="glass topic" style="--hue:${t.hue}">
-      <div class="ticon glass">${t.emoji}</div>
+      <div class="ticon">${t.num}${t.unit ? ' · ' + esc(t.unit.split('·')[0].trim()) : ''}</div>
       <h3>${esc(t.title)}</h3>
       <p>${esc(t.blurb)}</p>
       <div class="meter"><i style="width:${Math.round(done / total * 100)}%"></i></div>
@@ -433,12 +454,12 @@ function home(greet = true) {
     ${cards}
     <div class="grid">
       <article class="glass topic special" style="--hue:300">
-        <div class="ticon glass">🎲</div>
+        <div class="ticon">MIX</div>
         <div><h3>Mixed sprint</h3><p>10 random ${esc(S.word)} questions from every topic.</p></div>
         <button class="btn glass primary" data-act="sprint">Start</button>
       </article>
       <article class="glass topic special" style="--hue:0">
-        <div class="ticon glass">📝</div>
+        <div class="ticon">FIX</div>
         <div><h3>Mistake review</h3><p>${m ? `${m} ${esc(S.word)} question${m > 1 ? 's' : ''} to fix.` : 'Nothing to fix yet.'}</p></div>
         <button class="btn glass" data-act="review" ${m ? '' : 'disabled'}>Review</button>
       </article>
@@ -494,12 +515,12 @@ function startQuiz(tid) {
 }
 function startSprint() {
   const all = subj().topics.flatMap(t => t.qs.map((_, i) => qid(t.id, i)));
-  begin(shuffle(all).slice(0, 10), { title: 'Mixed sprint', emoji: '🎲' }, P().sprint);
+  begin(shuffle(all).slice(0, 10), { title: 'Mixed sprint', emoji: '' }, P().sprint);
 }
 function startReview() {
   const ms = state.mistakes.filter(inSubject);
   if (!ms.length) { home(false); return sayLine(P().noMistakes); }
-  begin(shuffle(ms), { title: 'Mistake review', emoji: '📝' }, P().review);
+  begin(shuffle(ms), { title: 'Mistake review', emoji: '' }, P().review);
 }
 
 function answerArea(q) {
@@ -534,7 +555,7 @@ function renderQ() {
       <button class="btn glass" data-act="home">Quit</button>
       <span class="spacer"></span>
       ${q.t === 'mc' ? '<span class="kbd">Keys A–E · Enter</span>' : ''}
-      <button class="btn glass" id="hintBtn" data-act="hint">💡 Hint</button>
+      <button class="btn glass" id="hintBtn" data-act="hint">Hint</button>
       <button class="btn glass primary" id="checkBtn" data-act="check">Check</button>
     </div>`);
   $$('.blank').forEach(x => x.addEventListener('input', () => { x.style.width = Math.max(14, x.value.length + 3) + 'ch'; }));
@@ -730,7 +751,7 @@ function retry() {
 function thumb(t) {
   const f = faceFor('neutral', t.id);
   return f ? `<div class="tthumb ${f.fit === 'contain' ? 'contain' : ''}" style="background-image:url('${f.url}')"></div>`
-    : `<div class="tthumb" style="--th:${t.hue == null ? 330 : t.hue}">${avatarOf(t, true)}</div>`;
+    : `<div class="tthumb">${orbThumb(t)}</div>`;
 }
 function tutorsView() {
   session = null;
@@ -793,41 +814,10 @@ function kvoiceOptions(sel) {
   return groups.map(([label, re]) => `<optgroup label="${label}">` + Voice.KOKORO.filter(([id]) => re.test(id))
     .map(([id, name]) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(name)}</option>`).join('') + '</optgroup>').join('');
 }
-const A = window.Avatar;
 const rnd = a => a[Math.floor(Math.random() * a.length)];
-const randomLook = () => ({
-  hair: rnd(A.HAIR)[0], hairColor: rnd(A.HAIRS), skin: rnd(A.SKINS), eyes: rnd(A.EYES),
-  outfit: rnd(A.OUTFIT)[0], outfitColor: '', acc: rnd(A.ACC)[0],
-});
-function swatches(key, list, val, input) {
-  return `<div class="swatches">${list.map(c => `<button type="button" class="sw ${String(val).toLowerCase() === c ? 'on' : ''}" style="--c:${c}" data-act="look" data-k="${key}" data-v="${c}" aria-label="${key} ${c}"></button>`).join('')}
-    <input type="color" id="${input}" value="${/^#[0-9a-f]{6}$/i.test(val) ? val : '#888888'}" aria-label="Custom ${key}" title="Pick any colour"></div>`;
-}
-function optChips(key, list, val) {
-  return `<div class="chips">${list.map(([v, label]) => `<button type="button" class="glass ochip ${val === v ? 'on' : ''}" data-act="look" data-k="${key}" data-v="${v}">${esc(label)}</button>`).join('')}</div>`;
-}
-function lookControls() {
-  const L = draft.look;
-  return `
-    <div class="lbl">Hair</div>${optChips('hair', A.HAIR, L.hair)}
-    <div class="lbl">Hair colour</div>${swatches('hairColor', A.HAIRS, L.hairColor, 'edHairC')}
-    <div class="lbl">Skin</div>${swatches('skin', A.SKINS, L.skin, 'edSkinC')}
-    <div class="lbl">Eyes</div>${swatches('eyes', A.EYES, L.eyes, 'edEyeC')}
-    <div class="lbl">Outfit</div>${optChips('outfit', A.OUTFIT, L.outfit)}
-    <div class="lbl">Outfit colour</div><div class="swatches"><button type="button" class="glass ochip ${L.outfitColor ? '' : 'on'}" data-act="look" data-k="outfitColor" data-v="">Match theme</button>
-      ${['#2f3e66', '#2c5e4f', '#6a2c4b', '#3a3a3a', '#f2efe6', '#c94f4f', '#e8b04b'].map(c => `<button type="button" class="sw ${L.outfitColor === c ? 'on' : ''}" style="--c:${c}" data-act="look" data-k="outfitColor" data-v="${c}" aria-label="outfit ${c}"></button>`).join('')}
-      <input type="color" id="edOutC" value="${L.outfitColor || '#2f3e66'}" aria-label="Custom outfit colour"></div>
-    <div class="lbl">Accessory</div>${optChips('acc', A.ACC, L.acc)}
-    <div class="lbl">Theme colour <small>(the whole site picks this up)</small></div>
-    <input type="range" class="hue" id="edHue" min="0" max="359" value="${draft.hue == null ? 330 : draft.hue}" aria-label="Theme colour">`;
-}
-function renderLook() {
-  const el = $('#edLookCtl');
-  if (!el) return;
-  const y = window.scrollY;
-  el.innerHTML = lookControls();
-  window.scrollTo(0, y);
-  $('#edPicNote').hidden = !Object.keys(facesOf()).length;
+function orbCards(sel) {
+  return ORB_STYLES.map(([k, label, desc]) => `<button type="button" class="glass pcard orbcard ${sel === k ? 'on' : ''}" data-act="look" data-k="orb" data-v="${k}" data-tilt>
+    <span class="orb-css ${k}"></span><b>${label}</b><small>${desc}</small></button>`).join('');
 }
 function personaCards(sel, act, none) {
   return (none ? `<button type="button" class="glass pcard ${!sel ? 'on' : ''}" data-act="${act}" data-id=""><b>None</b><small>Just the main personality.</small></button>` : '') +
@@ -840,10 +830,10 @@ function editTutor(id, toLook = false) {
   draftNew = !src;
   draft = src ? JSON.parse(JSON.stringify(src)) : {
     id: newId(), name: '', nick: '', from: '', pron: 'she', persona: 'cheerful', persona2: '', mix: 25, bond: 'friends',
-    kvoice: 'af_heart', voiceName: '', pitch: 1, rate: 1, hue: Math.floor(Math.random() * 360), look: randomLook(), lines: blankLines(),
+    kvoice: 'af_heart', voiceName: '', pitch: 1, rate: 1, hue: Math.floor(Math.random() * 360), look: { orb: rnd(ORB_STYLES)[0] }, lines: blankLines(),
   };
   draft.lines = Object.assign(blankLines(), draft.lines);
-  draft.look = Object.assign({}, A.DEFAULT, draft.look);
+  if (!draft.look || !draft.look.orb) draft.look = { orb: 'liquid' };
   if (draft.mix == null) draft.mix = 25;
   const d = draft;
   const bondChips = Object.entries(BONDS).map(([k, b]) =>
@@ -859,15 +849,20 @@ function editTutor(id, toLook = false) {
         <label class="fld"><span>Pronouns</span><select class="field" id="edPron">
           <option value="she" ${d.pron === 'she' ? 'selected' : ''}>she / her</option>
           <option value="he" ${d.pron === 'he' ? 'selected' : ''}>he / him</option>
-          <option value="they" ${d.pron === 'they' ? 'selected' : ''}>they / them</option></select></label>
+          <option value="they" ${d.pron === 'they' ? 'selected' : ''}>they / them</option>
+          <option value="it" ${d.pron === 'it' ? 'selected' : ''}>it (robot, creature, anything)</option></select></label>
       </div>
 
       <div class="ed-sec" id="edLook">
         <div class="lbl">Look</div>
         <div class="look">
-          <div><div class="lookprev"><div class="pframe" data-frame></div></div>
-            <div class="row" style="margin-top:.7rem"><button type="button" class="btn glass small-btn" data-act="lookRandom">🎲 Randomize</button></div></div>
-          <div class="lookctl"><p class="small" id="edPicNote" hidden>You've added pictures for this tutor, so those show instead of the drawing. Remove them under <b>Pictures</b> to use the drawing.</p><div id="edLookCtl"></div></div>
+          <div class="lookprev"><div class="pframe" data-frame></div></div>
+          <div class="lookctl">
+            <p class="small">Your tutor is a living orb: it moves with their mood, follows your mouse and pulses when they talk. Or add real pictures below.</p>
+            <div class="pgrid orbgrid" id="edOrbs">${orbCards(orbStyle(d))}</div>
+            <div class="lbl">Colour <small>(the whole site picks this up)</small></div>
+            <input type="range" class="hue" id="edHue" min="0" max="359" value="${d.hue == null ? 330 : d.hue}" aria-label="Colour">
+          </div>
         </div>
       </div>
 
@@ -924,7 +919,6 @@ function editTutor(id, toLook = false) {
       <button class="btn glass primary" data-act="edSave">${draftNew ? 'Create & study' : 'Save'}</button>
     </div>`, true);
   buildFrames([$('.lookprev [data-frame]')]);
-  renderLook();
   edRanks();
   edVoiceNote();
   renderFaceGrid();
@@ -932,7 +926,7 @@ function editTutor(id, toLook = false) {
   if (toLook) setTimeout(() => $('#edLook').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   else if (draftNew) setTimeout(() => $('#edName').focus({ preventScroll: true }), 80);
   say(draftNew ? "Okay — who am I going to be? Give me a name, a look, a personality and a voice."
-    : `Customizing me? …Go ahead. Changes show up live.`, draftNew ? 'happy' : P().moods.greet);
+    : `Customizing me? Go ahead. Changes show up live.`, draftNew ? 'happy' : P().moods.greet);
 }
 function edVoiceNote() {
   const el = $('#edVoiceNote');
@@ -948,11 +942,9 @@ function edRanks() {
   const el = $('#edRanks');
   if (el) el.textContent = 'Ranks: ' + B().ranks.map(r => r.title).join(' → ');
 }
-const LOOK_INPUT = { edHairC: 'hairColor', edSkinC: 'skin', edEyeC: 'eyes', edOutC: 'outfitColor' };
 function edInput(e) {
   if (!draft) return;
   const el = e.target, d = draft;
-  if (LOOK_INPUT[el.id]) { d.look[LOOK_INPUT[el.id]] = el.value; applyTutor(); if (e.type === 'change') renderLook(); return; }
   switch (el.id) {
     case 'edName': d.name = el.value; $('#edTitle').textContent = draftNew ? 'Make your tutor' : fullName(d); break;
     case 'edNick': d.nick = el.value; break;
@@ -975,7 +967,8 @@ function edInput(e) {
 function edLook(k, v) {
   if (!draft) return;
   draft.look[k] = v;
-  applyTutor(); renderLook();
+  $$('#edOrbs .orbcard').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  applyTutor();
 }
 function edPersona2(k) {
   if (!draft) return;
@@ -1092,7 +1085,9 @@ $('#stage').addEventListener('click', e => {
     case 'persona': return edPersona(d.id);
     case 'persona2': return edPersona2(d.id);
     case 'look': return edLook(d.k, d.v);
-    case 'lookRandom': if (draft) { draft.look = randomLook(); draft.hue = Math.floor(Math.random() * 360); const h = $('#edHue'); applyTutor(); renderLook(); } return;
+    case 'setupPron': return setupPick('pron', d.id);
+    case 'setupPersona': return setupPick('persona', d.id);
+    case 'setupOrb': return setupPick('orb', d.id);
     case 'subject': return setSubject(d.id);
     case 'bond': return edBond(d.id);
     case 'edTest': return voiceTest();
@@ -1122,7 +1117,7 @@ document.addEventListener('keydown', e => {
 });
 
 $('#dialogue').addEventListener('click', () => $('#say').classList.add('done'));
-$('#homeBtn').addEventListener('click', () => (state.name ? home() : intro()));
+$('#homeBtn').addEventListener('click', () => (state.name && state.setup ? home() : intro()));
 $('#tutorBtn').addEventListener('click', () => { Sfx.play('tap'); tutorsView(); });
 
 /* ---------- Settings ---------- */
@@ -1132,11 +1127,6 @@ function credit() {
   if (t.id === 'suzu' && t.name === SUZU.name) return 'Suzu is an original character made for this site. Voice: Kokoro-82M, running on your device.';
   if (!t.from) return `${esc(fullName(t))} is a tutor you made. Voice: Kokoro-82M, running on your device.`;
   return `Fan-made study site. ${esc(fullName(t))} is from <i>${esc(t.from)}</i> and belongs to their creators. Not affiliated with them.`;
-}
-function setTheme(th) {
-  document.body.dataset.theme = th;
-  const bg = { paper: '#f4ecdf', night: '#17142a', pop: '#ffe35a' }[th] || '#f4ecdf';
-  $('meta[name="theme-color"]').setAttribute('content', bg);
 }
 function showVoiceStatus(st = Voice.status()) {
   const natural = state.sound.voice === 'natural';
@@ -1159,7 +1149,6 @@ function openSettings() {
   $('#vquality').value = state.sound.quality || 'auto';
   $('#musicIn').checked = state.sound.music;
   $('#sfxIn').checked = state.sound.sfx;
-  $('#themeIn').value = state.theme || 'paper';
   $('#setTutorName').textContent = fullName(active());
   $('#credit').innerHTML = credit();
   showVoiceStatus();
@@ -1187,7 +1176,6 @@ $('#vquality').addEventListener('change', e => { state.sound.quality = e.target.
 $('#voiceTest').addEventListener('click', voiceTest);
 $('#musicIn').addEventListener('change', e => { state.sound.music = e.target.checked; save(); Sfx.setMusic(e.target.checked); });
 $('#sfxIn').addEventListener('change', e => { state.sound.sfx = e.target.checked; save(); Sfx.setSfx(e.target.checked); });
-$('#themeIn').addEventListener('change', e => { state.theme = e.target.value; save(); setTheme(state.theme); });
 function setMuted(on) {
   state.sound.muted = on; save();
   Sfx.setMuted(on);
@@ -1209,14 +1197,60 @@ $('#setTutors').addEventListener('click', () => { afterClose = tutorsView; dlg.c
 $('#calmIn').addEventListener('change', e => { state.calm = e.target.checked; save(); document.body.classList.toggle('calm', state.calm); });
 $('#resetBtn').addEventListener('click', () => {
   if (!confirm('Reset all quiz progress and every tutor\'s points?')) return;
-  const { name, calm, sound, theme, subject } = state;
-  state = { ...DEFAULTS, pts: {}, done: {}, mistakes: [], best: {}, name, calm, sound, theme, subject };
+  const { name, calm, sound, subject, setup } = state;
+  state = { ...DEFAULTS, pts: {}, done: {}, mistakes: [], best: {}, name, calm, sound, subject, setup };
   save(); updatePoints(); dlg.close(); home(false);
   sayLine(P().reset);
 });
 
+document.addEventListener('study:enter', () => {
+  Sfx.play('page');
+  if (lastSay) voiceOut(lastSay.parts ? lastSay.parts.filter(Boolean).map(x => fill(x, false)) : fill(lastSay.text, false), lastSay.mood, 12);
+});
+
+/* ---------- Mouse: cards tilt toward the cursor, buttons lean in, a soft light follows ---------- */
+const TILT = '.topic, .opt, .subj, .pcard, .hero, .qcard, .board, .rank, .results, .chip, .portrait';
+let tiltEl = null, magEl = null, mx = 0, my = 0, mq = false;
+const light = $('.cursor-light');
+function untilt(el) { el.classList.remove('tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); }
+function mouseFrame() {
+  mq = false;
+  light.style.transform = `translate(${mx}px, ${my}px)`;
+  const target = document.elementFromPoint(mx, my);
+  const calm = document.body.classList.contains('calm');
+  const el = !calm && target && target.closest(TILT);
+  if (tiltEl && tiltEl !== el) untilt(tiltEl);
+  tiltEl = el || null;
+  if (el) {
+    const r = el.getBoundingClientRect();
+    const x = (mx - r.left) / r.width, y = (my - r.top) / r.height;
+    const m = r.width * r.height > 260000 ? 1.4 : r.width * r.height > 90000 ? 3 : 6;
+    el.style.setProperty('--rx', ((.5 - y) * m).toFixed(2) + 'deg');
+    el.style.setProperty('--ry', ((x - .5) * m).toFixed(2) + 'deg');
+    el.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+    el.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+    el.classList.add('tilting');
+  }
+  const b = !calm && target && target.closest('.btn, .icon-btn, .bchip, .ochip');
+  if (magEl && magEl !== b) { magEl.style.removeProperty('--tx'); magEl.style.removeProperty('--ty'); }
+  magEl = b || null;
+  if (b) {
+    const r = b.getBoundingClientRect();
+    b.style.setProperty('--tx', (((mx - r.left) / r.width - .5) * 7).toFixed(1) + 'px');
+    b.style.setProperty('--ty', (((my - r.top) / r.height - .5) * 5).toFixed(1) + 'px');
+  }
+}
+document.addEventListener('pointermove', e => {
+  if (e.pointerType && e.pointerType !== 'mouse') return;
+  mx = e.clientX; my = e.clientY;
+  document.body.classList.add('has-mouse');
+  if (!mq) { mq = true; requestAnimationFrame(mouseFrame); }
+}, { passive: true });
+document.addEventListener('pointerleave', () => { document.body.classList.remove('has-mouse'); if (tiltEl) untilt(tiltEl); });
+// glass distortion is a Chromium-only trick (SVG filters in backdrop-filter)
+if (navigator.userAgentData && navigator.userAgentData.brands.some(b => /Chrom/.test(b.brand))) document.body.classList.add('lg-ok');
+
 /* ---------- Boot ---------- */
-setTheme(state.theme || 'paper');
 document.body.classList.toggle('calm', !!state.calm);
 buildFrames();
 Sfx.setSfx(state.sound.sfx);
@@ -1225,5 +1259,5 @@ setMuted(state.sound.muted);
 Voice.setQuality(state.sound.quality || 'auto');
 if (state.sound.voice === 'natural' || state.sound.voice === 'browser') Voice.setEngine(state.sound.voice);
 applyTutor();
-if (state.name) home(); else intro();
+if (state.name && state.setup) home(); else intro();
 })();

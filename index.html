@@ -5,24 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Study Room</title>
 <meta name="description" content="Chemistry and history review with a tutor you design: lessons, quizzes and a tutor who reacts to every answer out loud.">
-<meta name="theme-color" content="#f4ecdf">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='54' height='54' rx='14' fill='%23221b36'/%3E%3Crect x='2' y='2' width='54' height='54' rx='14' fill='%23ff8fc0' stroke='%23221b36' stroke-width='4'/%3E%3Ctext x='29' y='42' font-family='Arial Black,Arial' font-weight='900' font-size='30' text-anchor='middle' fill='%23221b36'%3ES%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#050507">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23050507'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23c9a7ff' stroke-width='2'/%3E%3Cellipse cx='32' cy='32' rx='7' ry='17' fill='none' stroke='%23c9a7ff' stroke-width='2'/%3E%3Cpath d='M15 32h34' stroke='%23c9a7ff' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-mood="neutral" data-theme="paper">
-<div class="bg" aria-hidden="true">
-  <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
-  <svg class="squig" viewBox="0 0 400 80"><path d="M6 40 C40 6 70 6 100 40 S160 74 200 40 S260 6 300 40 S360 74 394 40"/></svg>
+<body data-mood="neutral">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="lg" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="2" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div class="cursor-light" aria-hidden="true"></div>
+
+<div id="intro" role="button" tabindex="0" aria-label="Enter Study Room">
+  <div class="intro-top"><span>Study Room</span><span>Chemistry · History</span></div>
+  <div class="intro-mid">
+    <p class="intro-kicker">Review, with someone who talks back</p>
+    <h1 class="intro-title"><span>Study</span> <em>Room</em></h1>
+  </div>
+  <div class="intro-bottom"><span class="intro-hint"><i></i>Click anywhere to enter</span><span>Sound on for the full thing</span></div>
 </div>
 
 <header class="topbar glass" id="topbar">
   <button class="icon-btn" id="homeBtn" aria-label="Home" title="Home">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
   </button>
-  <div class="brand"><b>Study Room</b> <span id="brandName"></span></div>
+  <div class="brand"><b>Study Room</b><span id="brandName"></span></div>
   <div class="points glass" id="points" title="Points"><span class="heart" id="pointsIcon">♥</span><b id="pointsNum">0</b><small id="rankName"></small></div>
   <button class="icon-btn" id="tutorBtn" aria-label="Tutors" title="Change or make a tutor">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M18.5 8v6M15.5 11h6"/></svg>
@@ -88,10 +101,8 @@
     <div class="lbl">Sound</div>
     <label class="check"><input type="checkbox" id="musicIn"> Background music</label>
     <label class="check"><input type="checkbox" id="sfxIn"> Sound effects</label>
-    <div class="lbl">Look</div>
-    <label class="selrow">Theme
-      <select class="field" id="themeIn"><option value="paper">Paper (light)</option><option value="night">Midnight (dark)</option><option value="pop">Pop (loud yellow)</option></select></label>
-    <label class="check"><input type="checkbox" id="calmIn"> Calm mode (no moving background)</label>
+    <div class="lbl">Effects</div>
+    <label class="check"><input type="checkbox" id="calmIn"> Calm mode (slower 3D, no glass distortion; easier on older laptops)</label>
     <div class="lbl">Progress</div>
     <div class="row">
       <button type="button" class="btn glass danger" id="resetBtn">Reset all progress</button>
@@ -101,11 +112,11 @@
   </form>
 </dialog>
 
-<script src="avatar.js"></script>
 <script src="audio.js"></script>
 <script src="data.js"></script>
 <script src="history.js"></script>
 <script src="personas.js"></script>
 <script src="app.js"></script>
+<script type="module" src="scene.js"></script>
 </body>
 </html>

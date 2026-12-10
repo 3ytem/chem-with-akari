@@ -238,7 +238,7 @@ function speakBrowser(text, mood, base, my) {
 }
 
 /* ----- natural voice (Kokoro in a worker) ----- */
-const N = { worker: null, state: 'off', pct: 0, device: '', error: '', busy: false, jobs: [], waiting: new Map(), seq: 0, cache: new Map(), src: null, raf: 0 };
+const N = { level: 0, worker: null, state: 'off', pct: 0, device: '', error: '', busy: false, jobs: [], waiting: new Map(), seq: 0, cache: new Map(), src: null, raf: 0 };
 const statusFns = [];
 function status(patch) { Object.assign(N, patch); statusFns.forEach(fn => fn(api.status())); }
 function startNatural() {
@@ -339,7 +339,9 @@ function lip(an, my) {
     an.getByteTimeDomainData(data);
     let s = 0;
     for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; s += v * v; }
-    document.body.classList.toggle('mouth-open', Math.sqrt(s / data.length) > .045);
+    const rms = Math.sqrt(s / data.length);
+    N.level += (Math.min(1, rms * 5) - N.level) * .35;
+    document.body.classList.toggle('mouth-open', rms > .045);
     N.raf = requestAnimationFrame(tick);
   };
   tick();
@@ -385,6 +387,14 @@ const api = {
   },
   warm() { if (engine === 'natural') startNatural(); },
   status: () => ({ state: N.state, pct: N.pct, device: N.device, error: N.error }),
+  // how loud the tutor is right now (0–1), for the orb; the browser voice can't be measured, so it's faked
+  level() {
+    const b = document.body.classList;
+    if (!b.contains('talking')) { N.level *= .9; return N.level; }
+    if (b.contains('lipsync')) return N.level;
+    const t = performance.now() / 1000;
+    return .35 + .25 * Math.sin(t * 13) * Math.sin(t * 5.3) + .1 * Math.sin(t * 23);
+  },
   onStatus(fn) { statusFns.push(fn); },
 };
 window.Voice = api;
