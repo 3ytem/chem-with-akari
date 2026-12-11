@@ -108,7 +108,7 @@ class Orb {
     this.host = host;
     this.style = host.dataset.style || 'liquid';
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.domElement.className = 'orb-canvas';
     host.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
@@ -125,7 +125,7 @@ class Orb {
     const s = this.style;
     this.uni = { uTime: { value: 0 }, uAmp: { value: .1 }, uFreq: { value: 1.3 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: 1 }, uDim: { value: 1 }, uFacet: { value: s === 'crystal' ? 1 : 0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#7dffb8') } };
     if (s === 'particles') {
-      const g = new THREE.IcosahedronGeometry(1, 40);
+      const g = new THREE.IcosahedronGeometry(1, 28);
       const mat = new THREE.ShaderMaterial({
         uniforms: this.uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: NOISE + `uniform float uTime,uAmp,uFreq,uSpike; varying float vD; varying float vF;
@@ -138,13 +138,13 @@ class Orb {
       });
       this.mesh = new THREE.Points(g, mat);
     } else if (s === 'globe') {
-      const g = new THREE.IcosahedronGeometry(1, 64);
+      const g = new THREE.IcosahedronGeometry(1, 40);
       this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: ORB_VS, fragmentShader: ORB_FS }));
       this.mesh.scale.setScalar(.82);
       const lines = new THREE.LineSegments(wireGlobe(1.18, 14, 10), new THREE.LineBasicMaterial({ transparent: true, opacity: .55, blending: THREE.AdditiveBlending }));
       this.lines = lines; this.group.add(lines);
     } else {
-      const g = s === 'crystal' ? new THREE.IcosahedronGeometry(1, 3) : new THREE.IcosahedronGeometry(1, 96);
+      const g = s === 'crystal' ? new THREE.IcosahedronGeometry(1, 3) : new THREE.IcosahedronGeometry(1, 48);
       this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: ORB_VS, fragmentShader: ORB_FS }));
     }
     this.group.add(this.mesh);
@@ -262,7 +262,7 @@ function wireGlobe(r, lon, lat) {
 class World {
   constructor() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    r.setPixelRatio(1); // it's a soft background: full retina resolution isn't worth the GPU time
     r.domElement.id = 'world';
     document.body.prepend(r.domElement);
     this.scene = new THREE.Scene();
@@ -271,7 +271,7 @@ class World {
     // the globe (from the intro, it settles to the right and stays as the backdrop)
     this.globe = new THREE.Group();
     this.wire = new THREE.LineSegments(wireGlobe(3, 18, 12), new THREE.LineBasicMaterial({ transparent: true, opacity: .32, blending: THREE.AdditiveBlending }));
-    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 64), new THREE.ShaderMaterial({
+    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 28), new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uAmp: { value: .12 }, uFreq: { value: 1 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: .5 }, uDim: { value: .55 }, uFacet: { value: 0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color() } },
       vertexShader: ORB_VS, fragmentShader: ORB_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
@@ -316,7 +316,7 @@ class World {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
           return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
-        float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
+        float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
         void main(){
           vec2 asp = vec2(uRes.x / uRes.y, 1.);
           // shockwave ring after an answer
@@ -461,10 +461,16 @@ if (intro && world && !reduce) {
 
 new MutationObserver(scanOrbs).observe(document.body, { childList: true, subtree: true });
 scanOrbs();
-let last = performance.now();
+// when nothing is happening, draw every other frame (every third in calm mode)
+let last = performance.now(), acc = 0, n = 0, activeAt = performance.now();
+addEventListener('pointermove', () => { activeAt = performance.now(); }, { passive: true });
+addEventListener('scroll', () => { activeAt = performance.now(); }, { passive: true });
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!document.hidden) {
+  acc += Math.min(.1, (now - last) / 1000); last = now;
+  const busy = now - activeAt < 2000 || body.classList.contains('talking') || (world && (world.intro || world.lens.uShock.value >= 0));
+  const every = calm() ? 3 : busy ? 1 : 2;
+  if (!document.hidden && ++n % every === 0) {
+    const dt = Math.min(.1, acc); acc = 0;
     try { world && world.frame(dt); } catch (e) { console.warn(e); world = null; }
     for (const [h, o] of orbs) if (!o.frame(dt)) { o.dispose(); orbs.delete(h); }
   }
@@ -473,6 +479,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 document.addEventListener('study:answer', e => {
   const { ok, x = .6, y = .5 } = e.detail || {};
+  activeAt = performance.now();
   if (world && !calm()) world.shock(ok, x, y);
   for (const o of orbs.values()) o.react(ok);
 });

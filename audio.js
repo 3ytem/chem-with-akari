@@ -78,70 +78,19 @@ const SOUNDS = {
 };
 function play(name, arg) { if (!sfxOn || muted || !SOUNDS[name]) return; SOUNDS[name](arg); }
 
-/* ---------- ambient music: slow evening chords + music-box notes ---------- */
-const CHORDS = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]]; // Fmaj7 Em7 Dm7 Cmaj7
-const BELLS = [72, 74, 76, 79, 81, 84, 86, 88];
-let nextChord = 0, nextBell = 0, chordIdx = 0;
-function pad(f, t, dur, v) {
-  [-4, 4].forEach((cents, k) => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = k ? 'triangle' : 'sine'; o.frequency.value = f; o.detune.value = cents;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(.022 * v, t + 2.6);
-    g.gain.setValueAtTime(.022 * v, t + dur - 2.6);
-    g.gain.linearRampToValueAtTime(0, t + dur);
-    o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + .1);
-  });
-}
-function bell(f, t) {
-  [[1, .045], [2, .012]].forEach(([mul, v]) => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = f * mul;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + 1.8);
-    o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + 1.9);
-  });
-}
-function schedule() {
-  const now = ctx.currentTime;
-  while (nextChord < now + 1.2) {
-    const ch = CHORDS[chordIdx++ % CHORDS.length];
-    ch.forEach(m => pad(mtof(m), nextChord, 9, 1));
-    pad(mtof(ch[0] - 12), nextChord, 9, .8);
-    nextChord += 8;
-  }
-  while (nextBell < now + 1.2) {
-    if (Math.random() < .5) bell(mtof(BELLS[Math.floor(Math.random() * BELLS.length)]), nextBell);
-    nextBell += [.5, .75, 1, 1.5][Math.floor(Math.random() * 4)];
-  }
-}
-function musicLevel() {
-  const c = ensure(); if (!c) return;
-  const target = musicOn && !muted ? (ducked ? .3 : .85) : 0;
-  musicGain.gain.cancelScheduledValues(c.currentTime);
-  musicGain.gain.setTargetAtTime(target, c.currentTime, ducked ? .25 : .9);
-  if (musicOn && !muted && !musicTimer) {
-    nextChord = nextBell = c.currentTime + .15;
-    schedule(); musicTimer = setInterval(schedule, 300);
-  }
-  if ((!musicOn || muted) && musicTimer) {
-    clearInterval(musicTimer); musicTimer = null;
-  }
-}
-
 function unlock() {
   if (unlocked) return;
   unlocked = true;
   ensure();
-  musicLevel();
 }
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlock, { capture: true }));
 
 window.Sfx = {
   play,
   setSfx(on) { sfxOn = on; },
-  setMusic(on) { musicOn = on; musicLevel(); },
-  setMuted(on) { muted = on; musicLevel(); },
-  duck(on) { ducked = on; if (ctx) musicLevel(); },
+  setMusic() {},
+  setMuted(on) { muted = on; },
+  duck() {},
   get unlocked() { return unlocked; },
   voice() { const c = ensure(); return c ? { ctx: c, dest: voiceGain, analyser } : null; },
 };

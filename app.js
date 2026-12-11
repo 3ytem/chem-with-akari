@@ -20,7 +20,7 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); }
 const PERSONAS = window.PERSONAS, BONDS = window.BONDS;
 const TUTOR_KEY = 'chem-tutors-v1';
 const LINE_KEYS = ['greet', 'right', 'wrong', 'hint'];
-const ORB_STYLES = [['liquid', 'Liquid', 'A glossy blob that ripples when they talk'], ['crystal', 'Crystal', 'Faceted and sharp'], ['particles', 'Particles', 'A cloud of light'], ['globe', 'Globe', 'A core inside a wireframe globe']];
+const ORB_STYLES = [['liquid', 'Liquid', 'Smooth'], ['crystal', 'Crystal', 'Sharp edges'], ['particles', 'Particles', 'Dots'], ['globe', 'Globe', 'Wireframe']];
 const blankLines = () => Object.fromEntries(LINE_KEYS.map(k => [k, '']));
 const SUZU = { // the default tutor: an original character
   id: 'suzu', name: 'Suzu Ameya', nick: 'Suzu', from: '', pron: 'she', persona: 'tsundere', persona2: 'cheerful', mix: 20, bond: 'friends',
@@ -339,6 +339,7 @@ function handleFile(file, mood = 'neutral', id = cur().id) {
 }
 function setView(html, keepDraft = false) {
   lessonAt = null;
+  if (deck && !html.includes('id="fc"') && !html.includes('· Cards</p>')) deck = null;
   if (draft && !keepDraft) endDraft();
   $('#stage').innerHTML = `<div class="view">${html}</div>`;
   window.scrollTo(0, 0);
@@ -353,36 +354,25 @@ function intro() {
   session = null;
   const t = active();
   const isDefault = t.id === 'suzu' && t.name === SUZU.name;
-  const chips = (act, list, val) => list.map(([v, l, extra]) =>
-    `<button type="button" class="glass bchip ${val === v ? 'on' : ''}" data-act="${act}" data-id="${v}">${extra || ''}${esc(l)}</button>`).join('');
   setView(`
     <section class="glass hero setup">
       <div>
-        <p class="eyebrow">Setup · takes a minute</p>
-        <h1>Who's teaching <em>you?</em></h1>
-        <p class="lede">Name them and decide who they are. Everything can be changed later in Customize.</p>
+        <p class="eyebrow">Chemistry · History</p>
+        <h1>Study <em>Room</em></h1>
         <form id="setupForm" class="setup-grid" autocomplete="off">
-          <label class="fld"><span>Your name</span><input class="field" id="suYou" maxlength="24" value="${esc(state.name)}" placeholder="What they call you" required></label>
-          <label class="fld"><span>Your tutor's name</span><input class="field" id="suName" maxlength="40" value="${isDefault ? '' : esc(t.name)}" placeholder="Anything: Atlas, Mia, Mr. Kim, Captain…" required></label>
-          <div class="fld wide"><span>They are</span><div class="chips">${chips('setupPron', [['he', 'A guy'], ['she', 'A girl'], ['they', 'Neither'], ['it', 'Something else']], t.pron)}</div></div>
-          <div class="fld wide"><span>Personality</span><div class="chips">${chips('setupPersona', Object.entries(PERSONAS).map(([k, p]) => [k, p.label]), t.persona)}</div></div>
-          <div class="fld wide"><span>Look</span><div class="chips">${chips('setupOrb', ORB_STYLES.map(([k, l]) => [k, l, `<span class="orb-css ${k} mini"></span>`]), orbStyle(t))}</div></div>
-          <div class="row wide"><button class="btn glass primary">Start studying →</button></div>
+          <label class="fld"><span>Your name</span><input class="field" id="suYou" maxlength="24" value="${esc(state.name)}" required></label>
+          <label class="fld"><span>Tutor's name <small>optional</small></span><input class="field" id="suName" maxlength="40" value="${isDefault ? '' : esc(t.name)}" placeholder="${esc(fullName(t))}"></label>
+          <div class="row wide"><button class="btn glass primary">Start →</button></div>
         </form>
       </div>
     </section>`);
-  say("Hi. Before we start: what's your name, what's mine, and who am I? Pick anything.", 'happy');
-  $('#suName').addEventListener('input', e => {
-    const v = e.target.value.trim();
-    if (v) { t.name = v.slice(0, 40); t.nick = v.length <= 14 ? v : v.split(/\s+/)[0].slice(0, 20); applyTutor(); }
-  });
+  say('Type your name to start.', 'neutral');
   $('#setupForm').addEventListener('submit', e => {
     e.preventDefault();
     const you = $('#suYou').value.trim(), nm = $('#suName').value.trim();
-    if (!you || !nm) return;
+    if (!you) return;
     state.name = you.slice(0, 24); state.setup = true; save();
-    t.name = nm.slice(0, 40); t.nick = nm.length <= 14 ? nm : nm.split(/\s+/)[0].slice(0, 20);
-    saveTutors(); applyTutor();
+    if (nm) { t.name = nm.slice(0, 40); t.nick = nm.length <= 14 ? nm : nm.split(/\s+/)[0].slice(0, 20); saveTutors(); applyTutor(); }
     home(false);
     sayLine(P().introDone);
   });
@@ -411,6 +401,7 @@ function topicCard(t) {
       <div class="tmeta"><span>${done}/${total} mastered</span><span>${best != null ? `Best ${best}%` : ''}</span></div>
       <div class="trow">
         <button class="btn glass" data-act="lesson" data-id="${t.id}">Lesson</button>
+        <button class="btn glass" data-act="cards" data-id="${t.id}">Cards</button>
         <button class="btn glass primary" data-act="quiz" data-id="${t.id}">Quiz · ${total}</button>
       </div>
     </article>`;
@@ -418,6 +409,7 @@ function topicCard(t) {
 function home(greet = true) {
   session = null;
   const t = active(), b = B(t), r = rankOf(pts()), S = subj();
+  document.body.dataset.subject = S.id;
   const tabs = SUBJECTS.map(sj => {
     const n = countQs(sj.topics), done = sj.topics.reduce((k, tp) => k + tp.qs.filter((_, i) => state.done[qid(tp.id, i)]).length, 0);
     return `<button class="glass subj ${sj.id === S.id ? 'on' : ''}" data-act="subject" data-id="${sj.id}" style="--hue:${sj.hue}" aria-pressed="${sj.id === S.id}">
@@ -438,7 +430,7 @@ function home(greet = true) {
       <div>
         <p class="eyebrow">${esc(S.label)} review · ${total} questions</p>
         <h1>Study with <span class="grad">${esc(short(t))}</span></h1>
-        <p class="lede">Crash-course lessons, then quizzes from your review sheets. ${esc(short(t))} explains every answer and ${esc(P(t).tag)}.</p>
+        <p class="lede">Lessons, flashcards and quizzes from your review sheets.</p>
         <div class="row hero-btns">
           <button class="btn glass small-btn" data-act="tutors">Change tutor</button>
           <button class="btn glass small-btn" data-act="edit" data-id="${esc(t.id)}">Customize ${esc(short(t))}</button>
@@ -472,7 +464,7 @@ function setSubject(id) {
   state.subject = id; save();
   home(false);
   const S = subj();
-  say(id === 'hist' ? `History time. ${S.topics.length} topics across three units, straight from your notes. Pick one.` : `Back to chemistry. Pick a topic.`, P().moods.greet);
+  say(`${S.label}. Pick a topic.`, P().moods.greet);
 }
 
 let lessonAt = null;
@@ -526,10 +518,14 @@ function startReview() {
   begin(shuffle(ms), { title: 'Mistake review', emoji: '' }, P().review);
 }
 
-function answerArea(q) {
+const SYMS = [['×10ⁿ', 'x10^'], ['xʸ', '^'], ['x²', '^2'], ['x³', '^3'], ['−', '-'], ['.', '.'], ['⌫', 'back']];
+function answerArea(q, subject) {
   if (q.t === 'mc') return `<div class="opts">${q.o.map((o, i) =>
     `<button class="glass opt" data-act="opt" data-i="${i}"><span class="key">${'ABCDEFG'[i]}</span><span>${fmt(o)}</span></button>`).join('')}</div>`;
-  if (q.t === 'free') return `<input class="field" id="free" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(q.ph || 'Type your answer')}">`;
+  if (q.t === 'free') return `<input class="field" id="free" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(q.ph || 'Type your answer')}">` + (subject === 'chem' ? `
+    <div class="symrow"><div class="symkeys" aria-label="Math keys">${SYMS.map(([l, v]) => `<button type="button" class="glass bchip sym" data-sym="${v}">${l}</button>`).join('')}
+      <button type="button" class="glass bchip sym calc-key" data-act="calc">Calculator</button></div>
+      <div class="freeprev" id="freePrev" aria-live="polite"></div></div>` : '');
   if (q.t === 'open') return `<textarea class="field" id="open" rows="3" placeholder="Explain it in your own words…"></textarea>`;
   return '';
 }
@@ -551,7 +547,7 @@ function renderQ() {
     <div class="meter progress"><i style="width:${S.i / S.ids.length * 100}%"></i></div>
     <article class="glass qcard">
       <h2 class="qtext">${questionText(q)}</h2>
-      ${answerArea(q)}
+      ${answerArea(q, t.subject)}
       <div id="reveal"></div>
     </article>
     <div class="actions">
@@ -752,6 +748,84 @@ function results() {
   setTimeout(() => { const r = $('.ring'); if (r) r.style.setProperty('--p', pct); }, 60);
 }
 
+/* ---------- Flashcards ---------- */
+let deck = null;
+function cardFaces(q) {
+  const front = q.t === 'blank' ? fmt(q.q).split('___').join('<span class="gap"></span>') : fmt(q.q);
+  const back = q.t === 'mc' ? fmt(q.o[q.a]) : q.t === 'free' ? fmt(q.show) : q.t === 'blank' ? q.blanks.map(b => fmt(b.show)).join(' · ') : fmt(q.model);
+  return { front, back, exp: fmt(q.exp) };
+}
+function startCards(tid) {
+  const t = TOPIC[tid];
+  deck = { tid, title: t.title, left: shuffle(t.qs.map((_, i) => qid(tid, i))), total: t.qs.length, known: 0, again: 0, flipped: false };
+  renderCard();
+  say(`${t.title} flashcards.`, P().moods.greet);
+}
+function renderCard() {
+  const D = deck;
+  if (!D.left.length) return cardsDone();
+  const q = getQ(D.left[0]), f = cardFaces(q);
+  D.flipped = false;
+  setView(`
+    <div class="crumbs">
+      <span class="chip glass">${esc(D.title)} · Cards</span>
+      <span class="count">${D.known} known · ${D.left.length} left</span>
+    </div>
+    <div class="meter progress"><i style="width:${D.known / D.total * 100}%"></i></div>
+    <div class="fc" id="fc" tabindex="0" role="button" aria-label="Flashcard, press space to flip">
+      <div class="fc-inner">
+        <div class="fc-face fc-front glass"><p class="eyebrow">Question</p><div class="fc-text">${f.front}</div><p class="fc-hint">Click or press space to flip</p></div>
+        <div class="fc-face fc-back glass"><p class="eyebrow">Answer</p><div class="fc-text">${f.back}</div><div class="fc-exp">${f.exp}</div></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn glass" data-act="home">Done</button>
+      <span class="spacer"></span>
+      <span class="kbd">Space flip · 1 again · 2 got it</span>
+      <button class="btn glass" id="fcAgain" data-act="cardAgain" disabled>Again</button>
+      <button class="btn glass primary" id="fcGot" data-act="cardGot" disabled>Got it</button>
+    </div>`);
+  lessonAt = null;
+}
+function flipCard() {
+  const D = deck, el = $('#fc');
+  if (!D || !el) return;
+  D.flipped = !D.flipped;
+  el.classList.toggle('flipped', D.flipped);
+  Sfx.play('page');
+  $('#fcAgain').disabled = $('#fcGot').disabled = !D.flipped;
+  if (D.flipped) { const q = getQ(D.left[0]); say(q.exp, 'neutral'); }
+}
+function cardAnswer(known) {
+  const D = deck;
+  if (!D || !D.flipped) return;
+  const id = D.left.shift();
+  if (known) { D.known++; Sfx.play('select'); }
+  else { D.again++; D.left.splice(Math.min(D.left.length, 3), 0, id); } // see it again soon
+  renderCard();
+  if (known && Math.random() < .35) sayLine(pick(lines('next')));
+}
+function cardsDone() {
+  const D = deck;
+  setView(`
+    <section class="glass results">
+      <p class="eyebrow">${esc(D.title)} · Cards</p>
+      <div class="ring" style="--p:100">${D.total}</div>
+      <h2 style="margin:0">All ${D.total} cards done</h2>
+      <p>${D.again ? `${D.again} flip${D.again > 1 ? 's' : ''} needed a second look.` : 'Every card on the first try.'}</p>
+      <div class="actions" style="justify-content:center">
+        <button class="btn glass" data-act="home">Topics</button>
+        <button class="btn glass" data-act="cards" data-id="${D.tid}">Shuffle again</button>
+        <button class="btn glass primary" data-act="quiz" data-id="${D.tid}">Take the quiz</button>
+      </div>
+    </section>`);
+  const p = P(), pct = Math.round(D.total / (D.total + D.again) * 100);
+  const [, mood, text] = p.results.find(r => pct >= r[0]);
+  say(text.replace('{pct}', pct) + ' Now try the quiz while it’s fresh.', mood);
+  Sfx.play('win');
+  deck = null;
+}
+
 function retry() {
   const S = session;
   if (S.tid) return startQuiz(S.tid);
@@ -788,7 +862,7 @@ function tutorsView() {
       <div>
         <p class="eyebrow">Tutors</p>
         <h1>Who's teaching you <span class="grad">today?</span></h1>
-        <p class="lede">Pick a tutor, or make your own from any character. Each tutor keeps their own points and rank with you. Your quiz progress is shared.</p>
+        <p class="lede">Pick a tutor or make a new one. Each tutor keeps their own points.</p>
       </div>
     </section>
     <div class="grid">${cards}
@@ -870,7 +944,7 @@ function editTutor(id, toLook = false) {
         <div class="look">
           <div class="lookprev"><div class="pframe" data-frame></div></div>
           <div class="lookctl">
-            <p class="small">Your tutor is a living orb: it moves with their mood, follows your mouse and pulses when they talk. Or add real pictures below.</p>
+            <p class="small">Shape and colour.</p>
             <div class="pgrid orbgrid" id="edOrbs">${orbCards(orbStyle(d))}</div>
             <div class="lbl">Colour <small>(the whole site picks this up)</small></div>
             <input type="range" class="hue" id="edHue" min="0" max="359" value="${d.hue == null ? 330 : d.hue}" aria-label="Colour">
@@ -882,7 +956,7 @@ function editTutor(id, toLook = false) {
         <div class="lbl">Personality</div>
         <div class="pgrid">${personaCards(d.persona, 'persona')}</div>
         <div class="lbl">Mix in a second personality <small>optional</small></div>
-        <p class="small">Some of their lines come from this one instead. A tsundere who's secretly a bit cheerful, a coach with a dramatic streak…</p>
+        <p class="small">Some of their lines come from this one instead.</p>
         <div class="pgrid">${personaCards(d.persona2, 'persona2', true)}</div>
         <div class="mixrow" id="edMixRow" ${d.persona2 ? '' : 'hidden'}><span>Rarely</span><input type="range" id="edMix" min="5" max="60" step="5" value="${d.mix}" aria-label="How often the second personality shows"><span>Often</span></div>
       </div>
@@ -909,7 +983,7 @@ function editTutor(id, toLook = false) {
 
       <div class="ed-sec">
         <div class="lbl" id="edFacesLbl">Pictures <small>optional</small></div>
-        <p class="small">Prefer a real picture over the drawing? Add one for each expression; they switch to it when they feel that way. <b>Default</b> is used for anything without its own picture. Click a slot or drop an image on it. Cut-out PNGs with a transparent background look best. Pictures stay on this device.</p>
+        <p class="small">Optional: a picture for each mood, shown instead of the orb. Click a slot or drop an image on it. Pictures stay on this device.</p>
         <div class="faces" id="edFaces"></div>
       </div>
 
@@ -937,8 +1011,7 @@ function editTutor(id, toLook = false) {
   applyTutor();
   if (toLook) setTimeout(() => $('#edLook').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   else if (draftNew) setTimeout(() => $('#edName').focus({ preventScroll: true }), 80);
-  say(draftNew ? "Okay — who am I going to be? Give me a name, a look, a personality and a voice."
-    : `Customizing me? Go ahead. Changes show up live.`, draftNew ? 'happy' : P().moods.greet);
+  say(draftNew ? 'New tutor. Changes show up live.' : 'Changes show up live.', 'neutral');
 }
 function edVoiceNote() {
   const el = $('#edVoiceNote');
@@ -1081,6 +1154,10 @@ $('#stage').addEventListener('click', e => {
   switch (d.act) {
     case 'home': return home();
     case 'lesson': return lesson(d.id, 0);
+    case 'cards': return startCards(d.id);
+    case 'calc': return window.Calc && Calc.toggle();
+    case 'cardAgain': return cardAnswer(false);
+    case 'cardGot': return cardAnswer(true);
     case 'slide': return lesson(d.id, +d.i);
     case 'quiz': return startQuiz(d.id);
     case 'sprint': return startSprint();
@@ -1108,6 +1185,24 @@ $('#stage').addEventListener('click', e => {
     case 'edDelete': return edDelete();
   }
 });
+$('#stage').addEventListener('click', e => {
+  if (e.target.closest('#fc')) return flipCard();
+  const k = e.target.closest('[data-sym]');
+  const f = $('#free');
+  if (!k || !f || f.disabled) return;
+  const v = k.dataset.sym, a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? f.value.length;
+  if (v === 'back') { const from = a === b ? Math.max(0, a - 1) : a; f.value = f.value.slice(0, from) + f.value.slice(b); f.setSelectionRange(from, from); }
+  else { f.value = f.value.slice(0, a) + v + f.value.slice(b); f.setSelectionRange(a + v.length, a + v.length); }
+  f.focus(); freePreview();
+});
+// show what a typed answer means: 1x10^-7 → 1 × 10⁻⁷
+function freePreview() {
+  const f = $('#free'), out = $('#freePrev');
+  if (!f || !out) return;
+  const v = f.value.trim();
+  out.innerHTML = /[\^x*]/i.test(v) ? 'Reads as ' + esc(v).replace(/\s*[x*×]\s*10\s*\^?\s*\(?([-−]?\d+)\)?/gi, ' × 10<sup>$1</sup>').replace(/\^\(?([-−]?[\d.]+)\)?/g, '<sup>$1</sup>').replace(/-/g, '−') : '';
+}
+$('#stage').addEventListener('input', e => { if (e.target.id === 'free') freePreview(); });
 $('#stage').addEventListener('dblclick', e => {
   const b = e.target.closest('.opt');
   if (b && session && !session.q.answered) { selectOpt(+b.dataset.i); check(); }
@@ -1119,6 +1214,11 @@ document.addEventListener('keydown', e => {
     const L = lessonAt;
     if (e.key === 'ArrowRight' || (e.key === 'Enter' && tag0 !== 'BUTTON')) { e.preventDefault(); return L.i < L.n - 1 ? lesson(L.tid, L.i + 1) : startQuiz(L.tid); }
     if (e.key === 'ArrowLeft' && L.i > 0) { e.preventDefault(); return lesson(L.tid, L.i - 1); }
+  }
+  if (deck && $('#fc') && !$('#settings').open) {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); return flipCard(); }
+    if (e.key === '1') return cardAnswer(false);
+    if (e.key === '2') return cardAnswer(true);
   }
   if ($('#settings').open || !session || session.over) return;
   const tag = document.activeElement && document.activeElement.tagName;
@@ -1151,10 +1251,10 @@ function showVoiceStatus(st = Voice.status()) {
   $('#vbox').hidden = !natural;
   $('#vbarFill').style.width = (st.state === 'ready' ? 100 : st.pct || 0) + '%';
   $('#vstatText').textContent =
-    st.state === 'ready' ? `Natural voice ready${st.device === 'webgpu' ? ' (fast mode, using your graphics chip)' : ' (light mode)'}. It works offline from now on.`
-    : st.state === 'loading' ? `Downloading the natural voice… ${st.pct}%. Your tutor uses the basic voice until it's done.`
-    : st.state === 'error' ? `The natural voice couldn't load here (${st.error}). The basic browser voice is used instead.`
-    : 'The natural voice downloads once (the first time your tutor talks), then works offline.';
+    st.state === 'ready' ? `Natural voice ready${st.device === 'webgpu' ? ' (fast mode)' : ' (light mode)'}.`
+    : st.state === 'loading' ? `Downloading natural voice: ${st.pct}%. The basic voice is used until it's done.`
+    : st.state === 'error' ? `Natural voice didn't load (${st.error}). Using the basic voice.`
+    : 'Downloads once, the first time your tutor talks.';
   const pill = $('#vstat');
   pill.classList.toggle('on', natural && st.state === 'loading');
   pill.textContent = `natural voice ${st.pct}%`;
@@ -1165,7 +1265,6 @@ function openSettings() {
   $('#calmIn').checked = !!state.calm;
   $('#voiceMode').value = state.sound.voice;
   $('#vquality').value = state.sound.quality || 'auto';
-  $('#musicIn').checked = state.sound.music;
   $('#sfxIn').checked = state.sound.sfx;
   $('#setTutorName').textContent = fullName(active());
   $('#credit').innerHTML = credit();
@@ -1192,7 +1291,6 @@ $('#voiceMode').addEventListener('change', e => {
 });
 $('#vquality').addEventListener('change', e => { state.sound.quality = e.target.value; save(); Voice.setQuality(e.target.value); showVoiceStatus(); });
 $('#voiceTest').addEventListener('click', voiceTest);
-$('#musicIn').addEventListener('change', e => { state.sound.music = e.target.checked; save(); Sfx.setMusic(e.target.checked); });
 $('#sfxIn').addEventListener('change', e => { state.sound.sfx = e.target.checked; save(); Sfx.setSfx(e.target.checked); });
 function setMuted(on) {
   state.sound.muted = on; save();
@@ -1227,13 +1325,11 @@ document.addEventListener('study:enter', () => {
 });
 
 /* ---------- Mouse: cards tilt toward the cursor, buttons lean in, a soft light follows ---------- */
-const TILT = '.topic, .opt, .subj, .pcard, .hero, .qcard, .board, .rank, .results, .chip, .portrait';
+const TILT = '.topic, .opt, .subj, .pcard, .hero, .qcard, .board, .rank, .results, .chip, .portrait, .fc';
 let tiltEl = null, magEl = null, mx = 0, my = 0, mq = false;
-const light = $('.cursor-light');
 function untilt(el) { el.classList.remove('tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); }
 function mouseFrame() {
   mq = false;
-  light.style.transform = `translate(${mx}px, ${my}px)`;
   const target = document.elementFromPoint(mx, my);
   const calm = document.body.classList.contains('calm');
   const el = !calm && target && target.closest(TILT);
@@ -1268,11 +1364,13 @@ document.addEventListener('pointerleave', () => { document.body.classList.remove
 // glass distortion is a Chromium-only trick (SVG filters in backdrop-filter)
 if (navigator.userAgentData && navigator.userAgentData.brands.some(b => /Chrom/.test(b.brand))) document.body.classList.add('lg-ok');
 
+$('#calcBtn').addEventListener('click', () => { Sfx.play('tap'); Calc.toggle(); });
+document.body.dataset.subject = state.subject;
+
 /* ---------- Boot ---------- */
 document.body.classList.toggle('calm', !!state.calm);
 buildFrames();
 Sfx.setSfx(state.sound.sfx);
-Sfx.setMusic(state.sound.music);
 setMuted(state.sound.muted);
 Voice.setQuality(state.sound.quality || 'auto');
 if (state.sound.voice === 'natural' || state.sound.voice === 'browser') Voice.setEngine(state.sound.voice);
