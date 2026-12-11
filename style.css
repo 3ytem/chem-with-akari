@@ -500,3 +500,13 @@ body.talking .wave i { animation: wave .8s ease-in-out infinite; }
   .say .w { opacity: 1; filter: none; }
 }
 .dialogue:has(.vstat.on) .tap { display: none; }
+
+/* ---------- answer feedback ---------- */
+.streak { display: inline-block; margin-right: 1rem; padding: .15rem .6rem; border-radius: 99px; border: 1px solid var(--acc-line); color: var(--acc); opacity: 0; transform: translateY(4px); transition: opacity .4s, transform .4s var(--smooth); }
+.streak.on { opacity: 1; transform: none; box-shadow: 0 0 18px -4px hsl(var(--th) 90% 70% / .6); }
+.streak.bump { animation: bump .6s var(--smooth); }
+@keyframes bump { 30% { transform: scale(1.25); box-shadow: 0 0 30px hsl(var(--th) 90% 70% / .9); } }
+.qcard.shake { animation: qshake .5s cubic-bezier(.36, .07, .19, .97); }
+@keyframes qshake { 15% { translate: -7px 0; } 30% { translate: 6px 0; } 45% { translate: -4px 0; } 60% { translate: 3px 0; } 75% { translate: -1px 0; } }
+.glass.opt.right { animation: rightGlow 1.2s var(--smooth); }
+@keyframes rightGlow { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 168, .6); } 100% { box-shadow: 0 0 0 18px rgba(110, 231, 168, 0); } }

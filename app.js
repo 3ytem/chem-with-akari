@@ -338,6 +338,7 @@ function handleFile(file, mood = 'neutral', id = cur().id) {
   img.src = URL.createObjectURL(file);
 }
 function setView(html, keepDraft = false) {
+  lessonAt = null;
   if (draft && !keepDraft) endDraft();
   $('#stage').innerHTML = `<div class="view">${html}</div>`;
   window.scrollTo(0, 0);
@@ -474,6 +475,7 @@ function setSubject(id) {
   say(id === 'hist' ? `History time. ${S.topics.length} topics across three units, straight from your notes. Pick one.` : `Back to chemistry. Pick a topic.`, P().moods.greet);
 }
 
+let lessonAt = null;
 function lesson(tid, i) {
   session = null;
   const t = TOPIC[tid], slides = t.lesson, s = slides[i];
@@ -495,6 +497,7 @@ function lesson(tid, i) {
         ? `<button class="btn glass primary" data-act="slide" data-id="${tid}" data-i="${i + 1}">Next →</button>`
         : `<button class="btn glass primary" data-act="quiz" data-id="${tid}">Start the quiz →</button>`}
     </div>`);
+  lessonAt = { tid, i, n: slides.length };
   const p = P();
   let line = p.useOriginal ? s.say : (s.plain || s.say);
   let mood = s.mood || 'neutral';
@@ -543,7 +546,7 @@ function renderQ() {
   setView(`
     <div class="crumbs">
       <span class="chip glass">${S.emoji} ${esc(S.title)}${S.tid ? '' : ` · <span style="opacity:.7">${esc(t.title)}</span>`}</span>
-      <span class="count">Question ${S.i + 1} / ${S.ids.length}</span>
+      <span class="count"><span class="streak ${S.streak >= 2 ? 'on' : ''}" id="streak">${S.streak} in a row</span>Question ${S.i + 1} / ${S.ids.length}</span>
     </div>
     <div class="meter progress"><i style="width:${S.i / S.ids.length * 100}%"></i></div>
     <article class="glass qcard">
@@ -665,6 +668,15 @@ function finish(ok) {
   }
   save(); updatePoints();
   Sfx.play(ok ? 'correct' : 'wrong');
+  // the 3D layer answers too: a shockwave from the right option, the orb flashes (and sparks if right)
+  const at = (q.t === 'mc' && $$('.opt')[q.a]) || $('.qcard');
+  if (at) {
+    const r = at.getBoundingClientRect();
+    document.dispatchEvent(new CustomEvent('study:answer', { detail: { ok, x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight } }));
+  }
+  if (!ok) { const c = $('.qcard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+  const st = $('#streak');
+  if (st) { st.textContent = S.streak + ' in a row'; st.classList.toggle('on', S.streak >= 2); if (ok && S.streak >= 2) { st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump'); } }
 
   // lock inputs + show the answer
   $$('.opt, .field').forEach(el => { el.disabled = true; });
@@ -1102,6 +1114,12 @@ $('#stage').addEventListener('dblclick', e => {
 });
 
 document.addEventListener('keydown', e => {
+  const tag0 = document.activeElement && document.activeElement.tagName;
+  if (lessonAt && !$('#settings').open && tag0 !== 'INPUT' && tag0 !== 'TEXTAREA') {
+    const L = lessonAt;
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && tag0 !== 'BUTTON')) { e.preventDefault(); return L.i < L.n - 1 ? lesson(L.tid, L.i + 1) : startQuiz(L.tid); }
+    if (e.key === 'ArrowLeft' && L.i > 0) { e.preventDefault(); return lesson(L.tid, L.i - 1); }
+  }
   if ($('#settings').open || !session || session.over) return;
   const tag = document.activeElement && document.activeElement.tagName;
   if (e.key === 'Enter' && !e.shiftKey) {

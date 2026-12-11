@@ -82,7 +82,7 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 const ORB_FS = /* glsl */`
-uniform vec3 uA, uB; uniform float uGlow, uFacet, uDim;
+uniform vec3 uA, uB; uniform float uGlow, uFacet, uDim, uTime, uFlash; uniform vec3 uFlashCol;
 varying vec3 vP; varying float vD; varying vec3 vN;
 void main(){
   vec3 fn = normalize(cross(dFdx(vP), dFdy(vP)));
@@ -96,6 +96,10 @@ void main(){
   float spec2 = pow(max(dot(reflect(-normalize(vec3(.6, -.2, .8)), n), v), 0.), 90.);
   vec3 col = base * (.08 + .42 * dif) + fr * mix(uA, vec3(1.), .3) * 1.35 * uGlow + spec * .85 + spec2 * .35;
   col += uA * .05 * uGlow;
+  // thin-film shimmer at glancing angles, like a soap bubble
+  vec3 irid = .5 + .5 * cos(6.2831 * (fr * 1.4 + vD * 2. + vec3(0., .33, .67) + uTime * .03));
+  col += irid * fr * fr * .45 * uGlow;
+  col = mix(col, uFlashCol * (1.2 + fr), uFlash * (.35 + fr * .5));
   gl_FragColor = vec4(col * uDim, 1.);
 }`;
 
@@ -119,7 +123,7 @@ class Orb {
   build() {
     this.group.clear();
     const s = this.style;
-    this.uni = { uTime: { value: 0 }, uAmp: { value: .1 }, uFreq: { value: 1.3 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: 1 }, uDim: { value: 1 }, uFacet: { value: s === 'crystal' ? 1 : 0 } };
+    this.uni = { uTime: { value: 0 }, uAmp: { value: .1 }, uFreq: { value: 1.3 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: 1 }, uDim: { value: 1 }, uFacet: { value: s === 'crystal' ? 1 : 0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#7dffb8') } };
     if (s === 'particles') {
       const g = new THREE.IcosahedronGeometry(1, 40);
       const mat = new THREE.ShaderMaterial({
@@ -152,6 +156,26 @@ class Orb {
     }));
     halo.position.z = -1.5;
     this.halo = halo; this.scene.add(halo);
+    // sparks for right answers
+    const n = 90, pos = new Float32Array(n * 3);
+    this.sparkVel = new Float32Array(n * 3);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ size: .07, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.scene.add(this.sparks);
+    this.flash = 0; this.sparkT = 9;
+  }
+  react(ok) {
+    this.flash = 1;
+    this.uni.uFlashCol.value.set(ok ? '#7dffb8' : '#ff6b7d');
+    if (!ok) return;
+    const p = this.sparks.geometry.attributes.position.array, v = this.sparkVel;
+    for (let i = 0; i < p.length; i += 3) {
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 2 - 1), sp = 1.6 + Math.random() * 2.4;
+      v[i] = Math.sin(ph) * Math.cos(th) * sp; v[i + 1] = Math.sin(ph) * Math.sin(th) * sp; v[i + 2] = Math.cos(ph) * sp;
+      p[i] = v[i] * .35; p[i + 1] = v[i + 1] * .35; p[i + 2] = v[i + 2] * .35;
+    }
+    this.sparks.geometry.attributes.position.needsUpdate = true;
+    this.sparkT = 0;
   }
   frame(dt) {
     const host = this.host;
@@ -183,6 +207,17 @@ class Orb {
     u.uGlow.value = c.glow + level * .8;
     u.uA.value.copy(c.a); u.uB.value.copy(c.b);
     if (this.lines) this.lines.material.color.copy(c.a);
+    this.flash = Math.max(0, this.flash - dt * 1.6);
+    u.uFlash.value = this.flash * this.flash;
+    if (this.sparkT < 1.4) {
+      this.sparkT += dt;
+      const p = this.sparks.geometry.attributes.position.array, v = this.sparkVel, drag = Math.pow(.25, dt);
+      for (let i = 0; i < p.length; i++) { v[i] *= drag; p[i] += v[i] * dt; }
+      this.sparks.geometry.attributes.position.needsUpdate = true;
+      this.sparks.material.opacity = Math.max(0, 1 - this.sparkT / 1.4);
+      this.sparks.material.color.copy(c.a).lerp(new THREE.Color('#ffffff'), .5);
+    } else this.sparks.material.opacity = 0;
+    const kick = 1 + this.flash * .08;
     // lean toward the pointer
     const r = host.getBoundingClientRect();
     const tx = still ? 0 : Math.max(-1, Math.min(1, ((ptr.px * innerWidth) - (r.left + r.width / 2)) / (innerWidth * .5)));
@@ -195,7 +230,7 @@ class Orb {
     this.group.position.x = lerp(this.group.position.x, tx * .18, k * .5);
     this.group.position.y = lerp(this.group.position.y, bob + ty * .12, k * .5);
     const pulse = 1 + level * .12 + (body.dataset.mood === 'happy' ? Math.abs(Math.sin(this.t * 3)) * .03 : 0);
-    this.group.scale.setScalar(c.scale * pulse);
+    this.group.scale.setScalar(c.scale * pulse * kick);
     this.renderer.render(this.scene, this.camera);
     return true;
   }
@@ -237,8 +272,8 @@ class World {
     this.globe = new THREE.Group();
     this.wire = new THREE.LineSegments(wireGlobe(3, 18, 12), new THREE.LineBasicMaterial({ transparent: true, opacity: .32, blending: THREE.AdditiveBlending }));
     this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 64), new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAmp: { value: .12 }, uFreq: { value: 1 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: .5 }, uDim: { value: .32 }, uFacet: { value: 0 } },
-      vertexShader: ORB_VS, fragmentShader: ORB_FS, transparent: true,
+      uniforms: { uTime: { value: 0 }, uAmp: { value: .12 }, uFreq: { value: 1 }, uSpike: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uGlow: { value: .5 }, uDim: { value: .55 }, uFacet: { value: 0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color() } },
+      vertexShader: ORB_VS, fragmentShader: ORB_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     this.core.material.uniforms.uGlow.value = .45;
     this.globe.add(this.core, this.wire);
@@ -269,15 +304,25 @@ class World {
     this.rt = new THREE.WebGLRenderTarget(1, 1, { samples: 2 });
     this.post = new THREE.Scene();
     this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.lens = { uTex: { value: this.rt.texture }, uMouse: { value: new THREE.Vector2(.5, .5) }, uVel: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uStr: { value: 1 }, uFade: { value: 0 } };
+    this.lens = { uTex: { value: this.rt.texture }, uMouse: { value: new THREE.Vector2(.5, .5) }, uVel: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uStr: { value: 1 }, uFade: { value: 0 },
+      uNa: { value: new THREE.Color() }, uNb: { value: new THREE.Color() }, uPar: { value: new THREE.Vector2() }, uNeb: { value: 1 },
+      uShock: { value: -1 }, uShockPos: { value: new THREE.Vector2(.5, .5) }, uShockCol: { value: new THREE.Color() } };
     this.post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.lens,
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uTex; uniform vec2 uMouse, uVel, uRes; uniform float uTime, uStr, uFade; varying vec2 vUv;
+        uniform sampler2D uTex; uniform vec2 uMouse, uVel, uRes, uPar, uShockPos; uniform float uTime, uStr, uFade, uNeb, uShock;
+        uniform vec3 uNa, uNb, uShockCol; varying vec2 vUv;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+          return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+        float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
         void main(){
           vec2 asp = vec2(uRes.x / uRes.y, 1.);
+          // shockwave ring after an answer
+          vec2 sd = (vUv - uShockPos) * asp; float sr = length(sd);
+          float ring = uShock < 0. ? 0. : smoothstep(.05, 0., abs(sr - uShock * 1.1)) * (1. - uShock);
+          vec2 sOff = ring * sd / max(sr, 1e-4) * .02 / asp;
           vec2 d = (vUv - uMouse) * asp; float r = length(d);
           float lens = smoothstep(.26, 0., r) * uStr;
           vec2 dir = d / max(r, 1e-4);
@@ -285,7 +330,16 @@ class World {
           off += dir * sin(r * 46. - uTime * 3.2) * .0018 * lens / asp;      // faint ripple
           off -= uVel * lens * .55;                                         // drag when moving
           float ca = lens * .006;
+          off += sOff;
           vec3 c = vec3(texture2D(uTex, vUv + off + dir * ca).r, texture2D(uTex, vUv + off).g, texture2D(uTex, vUv + off - dir * ca).b);
+          // slow nebula behind everything (bent by the lens too)
+          vec2 q = (vUv + off) * asp * 1.6 + uPar;
+          float n1 = fbm(q + vec2(uTime * .015, -uTime * .01));
+          float n2 = fbm(q * 1.4 - n1 * 1.6 + vec2(-uTime * .02, uTime * .012));
+          vec3 neb = mix(uNb, uNa, n2) * pow(n1, 2.6) * .55 + uNa * pow(n2, 7.) * .5;
+          neb *= smoothstep(1.4, .1, length((vUv - vec2(.75, .45)) * asp));
+          c += neb * uNeb;
+          c += uShockCol * ring * .35;
           c += smoothstep(.27, .24, r) * smoothstep(.2, .26, r) * .035 * uStr;  // rim of the lens
           float vig = smoothstep(1.25, .35, length((vUv - .5) * asp));
           c *= mix(.55, 1., vig);
@@ -361,6 +415,9 @@ class World {
     this.dust.rotation.y = this.t * .004;
     this.grid.position.z = (this.t * .6) % 2;
 
+    this.lens.uNa.value.lerp(a, k); this.lens.uNb.value.lerp(hsl(h + 200, .6, .35), k);
+    this.lens.uPar.value.set(ptr.sx * .08, ptr.sy * .05);
+    if (this.lens.uShock.value >= 0) { this.lens.uShock.value += dt * .9; if (this.lens.uShock.value > 1) this.lens.uShock.value = -1; }
     this.lens.uMouse.value.set(ptr.sx, ptr.sy);
     this.lens.uVel.value.set(ptr.vx, ptr.vy);
     this.lens.uTime.value = this.t;
@@ -371,6 +428,11 @@ class World {
     this.renderer.render(this.post, this.postCam);
   }
   enter() { if (this.intro && this.entering === 0) this.entering = .0001; }
+  shock(ok, x, y) {
+    this.lens.uShock.value = 0;
+    this.lens.uShockPos.value.set(x, 1 - y);
+    this.lens.uShockCol.value.set(ok ? '#7dffb8' : '#ff6b7d');
+  }
 }
 
 /* ---------- boot ---------- */
@@ -409,4 +471,9 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+document.addEventListener('study:answer', e => {
+  const { ok, x = .6, y = .5 } = e.detail || {};
+  if (world && !calm()) world.shock(ok, x, y);
+  for (const o of orbs.values()) o.react(ok);
+});
 window.Scene = { enter };
